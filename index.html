@@ -1,0 +1,2695 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>WordHunt Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<!-- Firebase SDKs -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDDxT0Dpj0O547y9jFiHZPsfBd2461qGes",
+    authDomain: "wordhunt-pro.firebaseapp.com",
+    projectId: "wordhunt-pro",
+    storageBucket: "wordhunt-pro.firebasestorage.app",
+    messagingSenderId: "504564403154",
+    appId: "1:504564403154:web:1d59d9067b670ff161d60b",
+    measurementId: "G-K5CLEQDBWY"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const analytics = getAnalytics(app);
+  const provider = new GoogleAuthProvider();
+
+  // Expose to global scope for game functions
+  window._fb = { auth, db, provider, signInWithPopup, signOut, onAuthStateChanged,
+    collection, doc, setDoc, getDoc, getDocs, query, orderBy, limit, serverTimestamp };
+
+  // Auth state listener
+  onAuthStateChanged(auth, user => {
+    window._fbUser = user || null;
+    if (typeof onFBAuthChange === 'function') onFBAuthChange(user);
+  });
+</script>
+<style>
+:root {
+  --bg: #1a0533;
+  --surface: rgba(255,255,255,0.08);
+  --surface2: rgba(255,255,255,0.13);
+  --card: rgba(255,255,255,0.10);
+  --border: rgba(255,255,255,0.15);
+  --text: #ffffff;
+  --muted: rgba(255,255,255,0.55);
+  --yellow: #FFD700;
+  --orange: #FF8C00;
+  --pink: #FF6B9D;
+  --cyan: #00E5FF;
+  --green: #00E676;
+  --radius: 16px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{
+  font-family:'Nunito',sans-serif;
+  background:linear-gradient(160deg,#1a0533 0%,#2d0a5e 40%,#1a1a6e 100%);
+  color:var(--text);min-height:100vh;
+  display:flex;flex-direction:column;align-items:center;
+  overflow-x:hidden;transition:background 0.5s;
+}
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:
+    radial-gradient(1px 1px at 15% 25%,rgba(255,255,255,0.5) 0%,transparent 100%),
+    radial-gradient(1px 1px at 75% 15%,rgba(255,255,255,0.4) 0%,transparent 100%),
+    radial-gradient(1px 1px at 45% 65%,rgba(255,255,255,0.3) 0%,transparent 100%),
+    radial-gradient(2px 2px at 30% 10%,rgba(255,215,0,0.5) 0%,transparent 100%),
+    radial-gradient(2px 2px at 70% 80%,rgba(255,107,157,0.4) 0%,transparent 100%),
+    radial-gradient(1px 1px at 90% 40%,rgba(0,229,255,0.4) 0%,transparent 100%);
+  pointer-events:none;z-index:0;
+}
+@keyframes fadeIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.4)}100%{transform:scale(1)}}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+@keyframes glow{0%,100%{box-shadow:0 0 15px rgba(255,215,0,0.4)}50%{box-shadow:0 0 35px rgba(255,215,0,0.9)}}
+@keyframes rotate{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes confettiFall{to{transform:translateY(110vh) rotate(720deg);opacity:0}}
+@keyframes starPop{0%{opacity:1;transform:scale(0)}50%{opacity:1;transform:scale(1.5)}100%{opacity:0;transform:translateY(-80px) scale(0.5)}}
+@keyframes coinFloat{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-70px) scale(1.4)}}
+@keyframes slideUp{from{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes chestShake{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+
+.app{width:100%;max-width:480px;min-height:100vh;display:flex;flex-direction:column;position:relative;z-index:1;}
+.page{display:none;flex-direction:column;align-items:center;padding:16px 16px 90px;gap:12px;flex:1;animation:fadeIn 0.4s ease both;}
+.page.active{display:flex;}
+
+/* ── BOTTOM NAV ── */
+.bottom-nav{
+  position:fixed;bottom:0;left:50%;transform:translateX(-50%);
+  width:100%;max-width:480px;
+  background:rgba(15,4,40,0.97);backdrop-filter:blur(20px);
+  border-top:1px solid var(--border);
+  display:flex;padding:8px 0 12px;z-index:50;
+}
+.nav-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  cursor:pointer;padding:6px;transition:all 0.2s;
+  border:none;background:none;color:var(--muted);font-family:'Nunito',sans-serif;
+}
+.nav-item .ni{font-size:22px;transition:transform 0.2s;}
+.nav-item .nl{font-size:10px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;}
+.nav-item.active{color:var(--yellow);}
+.nav-item.active .ni{transform:scale(1.2);}
+
+/* ── COMMON ── */
+.coins-pill{
+  display:flex;align-items:center;gap:6px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:25px;padding:8px 16px;
+  font-weight:900;font-size:16px;color:var(--yellow);transition:transform 0.2s;
+}
+.plus-btn{
+  width:22px;height:22px;background:var(--yellow);color:#1a0533;
+  border:none;border-radius:50%;font-size:16px;font-weight:900;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+.section-title{font-family:'Fredoka One',sans-serif;font-size:20px;display:flex;align-items:center;gap:8px;width:100%;}
+.section-label{
+  font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:2px;
+  color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:8px;
+}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* ── PREMIUM BADGE ── */
+.premium-badge{
+  background:linear-gradient(135deg,#FFD700,#FF8C00);
+  color:#1a0533;font-size:10px;font-weight:900;
+  padding:2px 8px;border-radius:10px;letter-spacing:1px;
+}
+
+/* ══════════ HOME ══════════ */
+.home-hero{
+  width:100%;
+  background:linear-gradient(135deg,rgba(102,126,234,0.25),rgba(118,75,162,0.25));
+  border:1px solid var(--border);border-radius:24px;
+  padding:28px 24px;text-align:center;position:relative;overflow:hidden;
+}
+.home-hero::before{
+  content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;
+  background:radial-gradient(ellipse at center,rgba(255,215,0,0.07) 0%,transparent 60%);
+  animation:rotate 10s linear infinite;pointer-events:none;
+}
+.game-logo{
+  font-family:'Fredoka One',sans-serif;font-size:54px;line-height:1;margin-bottom:6px;
+  background:linear-gradient(135deg,#FFD700,#FF8C00,#FF6B9D);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  filter:drop-shadow(0 2px 10px rgba(255,215,0,0.5));
+}
+.game-tagline{font-size:14px;color:var(--muted);margin-bottom:20px;font-weight:600;}
+.btn-play{
+  display:inline-flex;align-items:center;gap:10px;
+  padding:16px 44px;background:linear-gradient(135deg,#FFD700,#FF8C00);
+  border:none;border-radius:50px;font-family:'Fredoka One',sans-serif;font-size:22px;
+  color:#1a0533;cursor:pointer;transition:all 0.2s;
+  box-shadow:0 4px 20px rgba(255,215,0,0.4);animation:glow 2s infinite;
+}
+.btn-play:active{transform:scale(0.95);}
+.home-stats{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.home-stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 8px;text-align:center;}
+.home-stat-val{font-family:'Fredoka One',sans-serif;font-size:24px;background:linear-gradient(135deg,#4facfe,#00f2fe);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.home-stat-lbl{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-top:2px;}
+.daily-card{
+  width:100%;
+  background:linear-gradient(135deg,rgba(255,107,157,0.2),rgba(255,140,0,0.2));
+  border:1px solid rgba(255,107,157,0.35);border-radius:var(--radius);
+  padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.daily-fire{font-size:30px;animation:bounce 1.5s infinite;flex-shrink:0;}
+.daily-info{flex:1;}
+.daily-title{font-weight:900;font-size:14px;}
+.daily-sub{font-size:12px;color:var(--muted);}
+.btn-daily{
+  padding:9px 16px;background:linear-gradient(135deg,#FF6B9D,#FF8C00);
+  border:none;border-radius:25px;font-family:'Nunito',sans-serif;
+  font-weight:900;font-size:12px;color:white;cursor:pointer;
+  transition:transform 0.15s;white-space:nowrap;flex-shrink:0;
+}
+.btn-daily:disabled{opacity:0.4;cursor:default;transform:none;}
+
+/* Level map */
+.levels-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.lvl-item{
+  aspect-ratio:1;border-radius:12px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:3px;cursor:pointer;
+  transition:all 0.2s;border:2px solid transparent;font-weight:900;font-size:13px;
+  position:relative;
+}
+.lvl-item.locked{background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.08);color:var(--muted);cursor:default;}
+.lvl-item.completed{background:linear-gradient(135deg,rgba(0,230,118,0.25),rgba(56,249,215,0.25));border-color:#00E676;}
+.lvl-item.current{background:linear-gradient(135deg,#667eea,#764ba2);border-color:#CE93D8;animation:glow 2s infinite;}
+.lvl-item.unlocked{background:var(--surface2);border-color:var(--border);}
+.lvl-item:not(.locked):hover{transform:scale(1.08);}
+.lvl-stars{font-size:9px;letter-spacing:-1px;}
+.milestone-badge{
+  position:absolute;top:-6px;right:-6px;
+  background:linear-gradient(135deg,#FFD700,#FF8C00);
+  color:#1a0533;font-size:9px;font-weight:900;
+  width:18px;height:18px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* ══════════ GAME ══════════ */
+.game-header{width:100%;display:flex;justify-content:space-between;align-items:center;}
+.level-info .level-num{font-family:'Fredoka One',sans-serif;font-size:22px;color:var(--yellow);}
+.level-info .level-theme{font-size:13px;color:var(--muted);font-weight:700;}
+.progress-wrap{width:100%;}
+.progress-label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:700;margin-bottom:6px;}
+.progress-track{height:10px;background:rgba(255,255,255,0.1);border-radius:5px;overflow:hidden;}
+.progress-fill{height:100%;background:linear-gradient(90deg,#FF6B9D,#FFD700,#00E5FF);border-radius:5px;transition:width 0.5s cubic-bezier(0.34,1.56,0.64,1);}
+.game-card{width:100%;background:rgba(255,255,255,0.06);border:1px solid var(--border);border-radius:20px;padding:14px;}
+.grid{display:grid;gap:3px;width:100%;margin-bottom:14px;user-select:none;}
+.cell{
+  aspect-ratio:1;background:rgba(255,255,255,0.08);border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:clamp(11px,2.8vw,17px);font-weight:900;color:white;
+  cursor:pointer;transition:background 0.1s,transform 0.1s;
+}
+.cell.selecting{background:rgba(255,215,0,0.35);color:var(--yellow);transform:scale(1.08);}
+.cell.found{background:rgba(0,230,118,0.2);color:#00E676;}
+.cell.hint-cell{background:rgba(0,229,255,0.25);color:var(--cyan);animation:pulse 1s infinite;}
+.word-list{display:flex;flex-wrap:wrap;gap:7px;}
+.word-chip{
+  padding:5px 12px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);
+  border-radius:20px;font-size:12px;font-weight:800;color:rgba(255,255,255,0.7);
+  text-transform:uppercase;letter-spacing:1px;transition:all 0.3s;
+}
+.word-chip.found{background:rgba(0,230,118,0.2);border-color:#00E676;color:#00E676;text-decoration:line-through;animation:pop 0.4s ease;}
+.powerups-row{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.pu-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:11px 6px;display:flex;flex-direction:column;align-items:center;gap:5px;
+  cursor:pointer;transition:all 0.2s;font-family:'Nunito',sans-serif;color:white;
+}
+.pu-card:hover{transform:translateY(-3px);border-color:var(--yellow);}
+.pu-card:active{transform:scale(0.94);}
+.pu-icon{font-size:22px;}
+.pu-name{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;}
+.pu-cost{font-size:12px;font-weight:900;color:var(--yellow);}
+.ad-watch-btn{
+  width:100%;background:linear-gradient(135deg,rgba(102,126,234,0.25),rgba(118,75,162,0.25));
+  border:1px solid rgba(102,126,234,0.4);border-radius:var(--radius);
+  padding:13px 16px;display:flex;align-items:center;gap:12px;
+  cursor:pointer;transition:all 0.2s;color:white;font-family:'Nunito',sans-serif;
+}
+.ad-watch-btn:hover{transform:translateY(-2px);border-color:var(--yellow);}
+.ad-banner{
+  width:100%;background:rgba(255,255,255,0.04);border:1px dashed rgba(255,255,255,0.12);
+  border-radius:10px;padding:10px;display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;color:var(--muted);
+}
+.ad-banner.hidden{display:none;}
+
+/* ══════════ SHOP ══════════ */
+.shop-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px;}
+.shop-card{
+  background:var(--surface);border:2px solid var(--border);border-radius:16px;
+  padding:16px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;
+  cursor:pointer;transition:all 0.2s;text-align:center;position:relative;overflow:hidden;
+}
+.shop-card:hover{transform:translateY(-3px);}
+.shop-card.owned{border-color:rgba(0,230,118,0.5);}
+.shop-card.equipped{border-color:var(--yellow);}
+.sc-icon{font-size:34px;}
+.sc-name{font-weight:900;font-size:14px;}
+.sc-desc{font-size:11px;color:var(--muted);}
+.sc-price{padding:5px 14px;border-radius:20px;font-size:13px;font-weight:900;}
+.price-buy{background:rgba(255,215,0,0.15);color:var(--yellow);border:1px solid rgba(255,215,0,0.3);}
+.price-owned{background:rgba(0,230,118,0.15);color:#00E676;border:1px solid rgba(0,230,118,0.3);}
+.price-eq{background:rgba(255,215,0,0.25);color:var(--yellow);border:1px solid var(--yellow);}
+.owned-badge{position:absolute;top:7px;right:7px;background:#00E676;color:#1a0533;font-size:9px;font-weight:900;padding:2px 7px;border-radius:10px;}
+
+/* ══════════ PREMIUM PAGE ══════════ */
+.premium-hero{
+  width:100%;text-align:center;
+  background:linear-gradient(135deg,rgba(255,215,0,0.15),rgba(255,140,0,0.1));
+  border:1px solid rgba(255,215,0,0.3);border-radius:24px;padding:28px 20px;
+  position:relative;overflow:hidden;
+}
+.premium-hero::before{
+  content:'👑';font-size:80px;position:absolute;top:-20px;right:-10px;
+  opacity:0.1;transform:rotate(20deg);pointer-events:none;
+}
+.premium-title{font-family:'Fredoka One',sans-serif;font-size:36px;background:linear-gradient(135deg,#FFD700,#FF8C00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.premium-sub{font-size:14px;color:var(--muted);margin-top:6px;font-weight:600;}
+
+.premium-features{width:100%;}
+.feature-item{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 16px;background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;margin-bottom:8px;
+}
+.feature-icon{font-size:24px;flex-shrink:0;}
+.feature-info{flex:1;}
+.feature-name{font-weight:900;font-size:14px;}
+.feature-desc{font-size:12px;color:var(--muted);margin-top:2px;}
+.feature-check{font-size:18px;color:#00E676;flex-shrink:0;}
+
+.plans-grid{width:100%;display:grid;grid-template-columns:1fr;gap:12px;}
+.plan-card{
+  background:var(--surface);border:2px solid var(--border);
+  border-radius:20px;padding:20px 18px;cursor:pointer;transition:all 0.2s;
+  position:relative;overflow:hidden;
+}
+.plan-card:hover{transform:translateY(-3px);}
+.plan-card.popular{border-color:var(--yellow);}
+.plan-card.active-plan{border-color:#00E676;background:rgba(0,230,118,0.08);}
+.popular-tag{
+  position:absolute;top:12px;right:12px;
+  background:linear-gradient(135deg,#FFD700,#FF8C00);
+  color:#1a0533;font-size:10px;font-weight:900;
+  padding:3px 10px;border-radius:10px;
+}
+.plan-icon{font-size:28px;margin-bottom:8px;}
+.plan-name{font-family:'Fredoka One',sans-serif;font-size:22px;margin-bottom:4px;}
+.plan-price{font-size:32px;font-weight:900;color:var(--yellow);margin-bottom:4px;}
+.plan-period{font-size:13px;color:var(--muted);}
+.plan-features{margin-top:12px;display:flex;flex-direction:column;gap:6px;}
+.plan-feat{font-size:13px;display:flex;align-items:center;gap:8px;}
+.plan-feat::before{content:'✓';color:#00E676;font-weight:900;}
+.plan-btn{
+  width:100%;margin-top:14px;padding:13px;
+  border:none;border-radius:50px;
+  font-family:'Fredoka One',sans-serif;font-size:18px;
+  cursor:pointer;transition:all 0.2s;
+}
+.plan-btn.gold{background:linear-gradient(135deg,#FFD700,#FF8C00);color:#1a0533;box-shadow:0 4px 15px rgba(255,215,0,0.4);}
+.plan-btn.green{background:linear-gradient(135deg,#00E676,#00BCD4);color:#1a0533;}
+.plan-btn.purple{background:linear-gradient(135deg,#667eea,#764ba2);color:white;}
+.plan-btn.outline{background:transparent;border:1px solid var(--border);color:var(--muted);}
+.plan-btn:hover{transform:scale(1.03);}
+
+/* ══════════ TROPHIES ══════════ */
+.trophy-grid{width:100%;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+.trophy-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:16px;
+  padding:16px 12px;display:flex;flex-direction:column;align-items:center;gap:7px;
+  text-align:center;position:relative;overflow:hidden;
+}
+.trophy-card.unlocked{border-color:rgba(255,215,0,0.4);}
+.trophy-card.unlocked::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at top,rgba(255,215,0,0.08) 0%,transparent 70%);}
+.t-icon{font-size:38px;filter:grayscale(1) opacity(0.3);transition:filter 0.3s;}
+.trophy-card.unlocked .t-icon{filter:none;animation:bounce 2s infinite;}
+.t-name{font-weight:900;font-size:13px;}
+.t-desc{font-size:11px;color:var(--muted);}
+.t-bar{width:100%;height:6px;background:rgba(255,255,255,0.1);border-radius:3px;overflow:hidden;}
+.t-fill{height:100%;background:linear-gradient(90deg,#FFD700,#FF8C00);border-radius:3px;transition:width 0.8s ease;}
+.t-pct{font-size:11px;color:var(--yellow);font-weight:800;}
+.lb-item{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-bottom:8px;}
+.lb-item.me{border-color:var(--yellow);background:rgba(255,215,0,0.07);}
+.lb-rank{font-family:'Fredoka One',sans-serif;font-size:20px;width:28px;text-align:center;}
+.lb-av{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;font-size:18px;}
+.lb-info{flex:1;}
+.lb-name{font-weight:900;font-size:14px;}
+.lb-score-lbl{font-size:12px;color:var(--muted);}
+.lb-coins-val{font-weight:900;color:var(--yellow);font-size:14px;}
+
+/* ══════════ PROFILE ══════════ */
+.profile-hero{
+  width:100%;
+  background:linear-gradient(135deg,rgba(102,126,234,0.2),rgba(240,147,251,0.2));
+  border:1px solid var(--border);border-radius:24px;padding:24px 20px;text-align:center;
+}
+.av-big{
+  width:76px;height:76px;background:linear-gradient(135deg,#667eea,#f093fb);
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:34px;margin:0 auto 10px;border:3px solid var(--yellow);
+  box-shadow:0 0 20px rgba(255,215,0,0.3);
+}
+.p-name{font-family:'Fredoka One',sans-serif;font-size:24px;margin-bottom:4px;display:flex;align-items:center;justify-content:center;gap:8px;}
+.p-level{font-size:13px;color:var(--muted);margin-bottom:14px;}
+.xp-bar{width:100%;}
+.xp-lbl{display:flex;justify-content:space-between;font-size:12px;font-weight:800;margin-bottom:5px;}
+.xp-track{height:10px;background:rgba(255,255,255,0.1);border-radius:5px;overflow:hidden;}
+.xp-fill{height:100%;background:linear-gradient(90deg,#667eea,#f093fb);border-radius:5px;transition:width 1s ease;}
+.profile-stats{width:100%;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+.ps-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 12px;display:flex;align-items:center;gap:10px;}
+.ps-icon{font-size:26px;}
+.ps-val{font-family:'Fredoka One',sans-serif;font-size:22px;}
+.ps-lbl{font-size:11px;color:var(--muted);font-weight:700;}
+
+/* ══════════ SETTINGS ══════════ */
+.setting-row{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:13px 16px;display:flex;align-items:center;gap:12px;
+  margin-bottom:8px;cursor:pointer;transition:all 0.2s;
+}
+.setting-row:hover{border-color:rgba(255,255,255,0.25);}
+.s-icon{font-size:22px;width:30px;text-align:center;}
+.s-info{flex:1;}
+.s-name{font-weight:800;font-size:14px;}
+.s-sub{font-size:12px;color:var(--muted);margin-top:2px;}
+.toggle{width:46px;height:26px;background:rgba(255,255,255,0.15);border-radius:13px;position:relative;cursor:pointer;transition:background 0.3s;flex-shrink:0;}
+.toggle.on{background:linear-gradient(135deg,#00E676,#00BCD4);}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;background:white;border-radius:50%;transition:transform 0.3s;box-shadow:0 1px 4px rgba(0,0,0,0.3);}
+.toggle.on::after{transform:translateX(20px);}
+.diff-row{display:flex;gap:6px;}
+.d-opt{flex:1;padding:7px 4px;background:rgba(255,255,255,0.08);border:1px solid transparent;border-radius:8px;cursor:pointer;font-family:'Nunito',sans-serif;font-size:11px;font-weight:800;color:var(--muted);text-align:center;transition:all 0.2s;}
+.d-opt.active{background:rgba(255,215,0,0.15);border-color:var(--yellow);color:var(--yellow);}
+
+/* ══════════ OVERLAYS ══════════ */
+.overlay{position:fixed;inset:0;background:rgba(10,3,30,0.9);display:flex;align-items:center;justify-content:center;z-index:200;opacity:0;pointer-events:none;transition:opacity 0.4s;backdrop-filter:blur(8px);}
+.overlay.show{opacity:1;pointer-events:all;}
+.o-card{background:linear-gradient(160deg,rgba(40,10,80,0.99),rgba(20,5,50,0.99));border:1px solid rgba(255,215,0,0.25);border-radius:28px;padding:32px 24px;text-align:center;width:300px;transform:scale(0.8) translateY(40px);transition:all 0.5s cubic-bezier(0.34,1.56,0.64,1);box-shadow:0 0 60px rgba(255,215,0,0.15);}
+.overlay.show .o-card{transform:scale(1) translateY(0);}
+
+/* Win */
+.win-trophy{font-size:60px;margin-bottom:8px;animation:bounce 1s infinite;}
+.win-title{font-family:'Fredoka One',sans-serif;font-size:38px;background:linear-gradient(135deg,#FFD700,#FF8C00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.win-lvl{font-size:14px;color:var(--muted);margin-bottom:4px;}
+.win-stars{font-size:26px;letter-spacing:4px;margin-bottom:4px;}
+.win-reward{font-family:'Fredoka One',sans-serif;font-size:26px;color:var(--yellow);margin-bottom:20px;}
+.btn-win-next{width:100%;padding:14px;background:linear-gradient(135deg,#FFD700,#FF8C00);border:none;border-radius:50px;font-family:'Fredoka One',sans-serif;font-size:20px;color:#1a0533;cursor:pointer;transition:transform 0.15s;margin-bottom:10px;box-shadow:0 4px 15px rgba(255,215,0,0.4);}
+.btn-win-next:hover{transform:scale(1.04);}
+.btn-win-double{width:100%;padding:11px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.2);border-radius:50px;font-family:'Nunito',sans-serif;font-size:13px;font-weight:900;color:var(--yellow);cursor:pointer;transition:all 0.15s;}
+.btn-win-double:hover{border-color:var(--yellow);}
+
+/* Interstitial */
+.inters-card{width:300px;}
+.inters-title{font-family:'Fredoka One',sans-serif;font-size:22px;color:var(--yellow);margin-bottom:6px;}
+.inters-mock{font-size:56px;margin:12px 0;}
+.inters-count{font-family:'Fredoka One',sans-serif;font-size:52px;color:var(--cyan);}
+.btn-inters-skip{width:100%;margin-top:14px;padding:13px;background:linear-gradient(135deg,#00E676,#00BCD4);border:none;border-radius:50px;font-family:'Fredoka One',sans-serif;font-size:18px;color:#1a0533;cursor:pointer;display:none;}
+
+/* Chest */
+.chest-card{width:280px;}
+.chest-icon{font-size:72px;animation:chestShake 0.5s infinite;}
+.chest-title{font-family:'Fredoka One',sans-serif;font-size:28px;color:var(--yellow);margin:8px 0;}
+.chest-reward{font-size:22px;font-weight:900;color:var(--yellow);margin-bottom:20px;}
+.btn-chest{width:100%;padding:14px;background:linear-gradient(135deg,#FFD700,#FF8C00);border:none;border-radius:50px;font-family:'Fredoka One',sans-serif;font-size:20px;color:#1a0533;cursor:pointer;}
+
+/* Video Ad */
+.ad-modal{position:fixed;inset:0;background:rgba(10,3,30,0.97);display:flex;align-items:center;justify-content:center;z-index:400;opacity:0;pointer-events:none;transition:opacity 0.3s;}
+.ad-modal.show{opacity:1;pointer-events:all;}
+.ad-modal-card{background:rgba(25,8,55,0.99);border:1px solid var(--border);border-radius:24px;padding:28px 22px;text-align:center;width:285px;box-shadow:0 0 40px rgba(102,126,234,0.3);}
+.ad-modal-title{font-family:'Fredoka One',sans-serif;font-size:20px;color:var(--yellow);margin-bottom:4px;}
+.ad-mock-img{font-size:44px;margin:14px 0;}
+.ad-count{font-family:'Fredoka One',sans-serif;font-size:52px;color:var(--cyan);}
+.ad-claim-btn{width:100%;margin-top:14px;padding:13px;background:linear-gradient(135deg,#00E676,#00BCD4);border:none;border-radius:50px;font-family:'Fredoka One',sans-serif;font-size:18px;color:#1a0533;cursor:pointer;display:none;}
+
+/* Lang buttons */
+.lang-btn{
+  background:var(--surface);border:2px solid var(--border);
+  border-radius:12px;padding:10px 6px;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  cursor:pointer;transition:all 0.2s;
+}
+.lang-btn:hover{border-color:var(--yellow);transform:scale(1.05);}
+.lang-btn.active{border-color:var(--yellow);background:rgba(255,215,0,0.12);}
+.lang-code{font-size:11px;font-weight:900;color:var(--muted);}
+.lang-btn.active .lang-code{color:var(--yellow);}
+
+/* Toast */
+.toast{position:fixed;top:18px;left:50%;transform:translateX(-50%) translateY(-80px);padding:11px 22px;border-radius:30px;font-weight:900;font-size:14px;z-index:1000;pointer-events:none;transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1);white-space:nowrap;backdrop-filter:blur(10px);}
+.toast.show{transform:translateX(-50%) translateY(0);}
+.toast.green{background:rgba(0,230,118,0.92);color:#1a0533;}
+.toast.gold{background:rgba(255,215,0,0.92);color:#1a0533;}
+.toast.red{background:rgba(255,80,80,0.92);color:white;}
+.toast.blue{background:rgba(0,229,255,0.92);color:#1a0533;}
+.toast.purple{background:rgba(206,147,216,0.95);color:#1a0533;}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ══════════ PAGE ACCUEIL ══════════ -->
+<div class="page active" id="page-home">
+  <div style="height:6px"></div>
+  <div class="home-hero">
+    <div class="game-logo">WordHunt</div>
+    <div class="game-tagline">🔤 Le jeu de mots mêlés ultime !</div>
+    <button class="btn-play" onclick="goPlay()">▶ Jouer</button>
+  </div>
+  <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+    <div class="coins-pill">🪙 <span id="h-coins">150</span><button class="plus-btn" onclick="openCoinPacks()">+</button></div>
+    <div style="font-size:13px;color:var(--muted);font-weight:700">🔥 <span id="h-streak">0</span> jours</div>
+  </div>
+  <div class="daily-card">
+    <div class="daily-fire">🔥</div>
+    <div class="daily-info">
+      <div class="daily-title">Bonus quotidien</div>
+      <div class="daily-sub" id="daily-sub">Connecte-toi chaque jour !</div>
+    </div>
+    <button class="btn-daily" id="daily-btn" onclick="claimDaily()">🎁 Réclamer</button>
+  </div>
+  <div class="home-stats">
+    <div class="home-stat"><div class="home-stat-val" id="hs-lv">0</div><div class="home-stat-lbl">Niveaux</div></div>
+    <div class="home-stat"><div class="home-stat-val" id="hs-wd">0</div><div class="home-stat-lbl">Mots</div></div>
+    <div class="home-stat"><div class="home-stat-val" id="hs-st">0</div><div class="home-stat-lbl">Meilleure série</div></div>
+  </div>
+  <div style="width:100%">
+    <div class="section-title" style="margin-bottom:10px">🗺️ Carte des niveaux</div>
+    <div class="levels-grid" id="lvl-grid"></div>
+  </div>
+</div>
+
+<!-- ══════════ PAGE JEU ══════════ -->
+<div class="page" id="page-game">
+  <div class="game-header">
+    <div class="level-info">
+      <div class="level-num" id="g-lvl">Niveau 1</div>
+      <div class="level-theme" id="g-theme">🐾 Animaux</div>
+    </div>
+    <div class="coins-pill" style="font-size:14px">🪙 <span id="g-coins">150</span></div>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-label"><span>Mots trouvés</span><span id="g-prog-txt">0 / 6</span></div>
+    <div class="progress-track"><div class="progress-fill" id="g-prog" style="width:0%"></div></div>
+  </div>
+  <div class="ad-banner" id="ad-banner-game">
+    <div><div style="font-size:9px;letter-spacing:2px;text-transform:uppercase;margin-bottom:2px">Publicité · AdMob</div>
+    <div style="font-weight:700;color:white">Nos partenaires vous recommandent !</div></div>
+    <span style="font-size:10px">320×50</span>
+  </div>
+  <div class="game-card">
+    <div class="grid" id="grid"></div>
+    <div class="word-list" id="word-list"></div>
+  </div>
+  <div class="powerups-row">
+    <div class="pu-card" onclick="usePU('letter')"><div class="pu-icon">💡</div><div class="pu-name">Lettre</div><div class="pu-cost">🪙 20</div></div>
+    <div class="pu-card" onclick="usePU('word')"><div class="pu-icon">🔍</div><div class="pu-name">Mot entier</div><div class="pu-cost">🪙 50</div></div>
+    <div class="pu-card" onclick="usePU('skip')"><div class="pu-icon">⏭️</div><div class="pu-name">Passer</div><div class="pu-cost">🪙 80</div></div>
+  </div>
+  <button class="ad-watch-btn" onclick="watchAd(30,null)">
+    <div style="font-size:28px">📺</div>
+    <div style="flex:1"><div style="font-weight:900;font-size:14px;color:var(--yellow)">Regarder une pub</div><div style="font-size:11px;color:var(--muted);margin-top:2px">Vidéo courte · 5 secondes</div></div>
+    <div style="font-weight:900;font-size:15px;color:var(--yellow)">+30 🪙</div>
+  </button>
+</div>
+
+<!-- ══════════ PAGE BOUTIQUE ══════════ -->
+<div class="page" id="page-shop">
+  <div style="width:100%;text-align:center;padding-top:6px">
+    <div style="font-family:'Fredoka One',sans-serif;font-size:30px;background:linear-gradient(135deg,#fa709a,#fee140);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">🛍️ Boutique</div>
+    <div class="coins-pill" style="margin:10px auto;justify-content:center;width:fit-content">🪙 <span id="s-coins">150</span></div>
+  </div>
+  <div style="width:100%"><div class="section-label" id="sl-themes">🎨 Thèmes visuels</div><div class="shop-grid" id="shop-themes"></div></div>
+  <div style="width:100%"><div class="section-label" id="sl-fonts">✍️ Polices</div><div class="shop-grid" id="shop-fonts"></div></div>
+  <div style="width:100%"><div class="section-label" id="sl-effects">✨ Effets de victoire</div><div class="shop-grid" id="shop-effects"></div></div>
+</div>
+
+<!-- ══════════ PAGE PREMIUM ══════════ -->
+<div class="page" id="page-premium">
+  <div class="premium-hero">
+    <div class="premium-title">👑 WordHunt Pro</div>
+    <div class="premium-sub" id="prem-sub">Débloques l'expérience ultime</div>
+  </div>
+
+  <div class="premium-features">
+    <div class="section-label" id="sl-benefits">✨ Avantages Premium</div>
+    <div class="feature-item"><div class="feature-icon">🚫</div><div class="feature-info"><div class="feature-name" id="feat-noad">Zéro publicité</div><div class="feature-desc" id="feat-noad-d">Plus aucune bannière ni interstitielle</div></div><div class="feature-check">✓</div></div>
+    <div class="feature-item"><div class="feature-icon">🪙</div><div class="feature-info"><div class="feature-name" id="feat-coins">+50 coins / day</div><div class="feature-desc" id="feat-coins-d">Exclusive daily bonus</div></div><div class="feature-check">✓</div></div>
+    <div class="feature-item"><div class="feature-icon">🎨</div><div class="feature-info"><div class="feature-name" id="feat-themes">Tous les thèmes débloqués</div><div class="feature-desc" id="feat-themes-d">Accès immédiat à tous les visuels</div></div><div class="feature-check">✓</div></div>
+    <div class="feature-item"><div class="feature-icon">💡</div><div class="feature-info"><div class="feature-name" id="feat-hints">3 indices gratuits / jour</div><div class="feature-desc" id="feat-hints-d">Sans dépenser de pièces</div></div><div class="feature-check">✓</div></div>
+    <div class="feature-item"><div class="feature-icon">⭐</div><div class="feature-info"><div class="feature-name" id="feat-badge">Badge VIP sur ton profil</div><div class="feature-desc" id="feat-badge-d">Montre ton statut Premium</div></div><div class="feature-check">✓</div></div>
+  </div>
+
+  <div class="plans-grid">
+    <div class="section-label" id="sl-plans">💳 Choisir un plan</div>
+
+    <!-- Achat unique -->
+    <div class="plan-card" id="plan-noad" onclick="buyPlan('noad')">
+      <div class="plan-icon">🚫</div>
+      <div class="plan-name" id="plan-noad-name">Sans Publicités</div>
+      <div class="plan-price">1,99€</div>
+      <div class="plan-period" id="plan-noad-period">Achat unique · À vie</div>
+      <div class="plan-features">
+        <div class="plan-feat">Supprime bannières & interstitielles</div>
+        <div class="plan-feat">Paiement une seule fois</div>
+        <div class="plan-feat">Pas d'abonnement</div>
+      </div>
+      <button class="plan-btn gold" id="plan-noad-btn">Acheter 1,99€</button>
+    </div>
+
+    <!-- Abonnement Basic -->
+    <div class="plan-card" id="plan-basic" onclick="buyPlan('basic')">
+      <div class="plan-icon">⭐</div>
+      <div class="plan-name">Basic</div>
+      <div class="plan-price">0,99€</div>
+      <div class="plan-period" id="plan-basic-period">par mois</div>
+      <div class="plan-features">
+        <div class="plan-feat">Zéro publicité</div>
+        <div class="plan-feat">+20 pièces / jour</div>
+        <div class="plan-feat">Badge Basic sur le profil</div>
+      </div>
+      <button class="plan-btn purple" id="plan-basic-btn">S'abonner 0,99€/mois</button>
+    </div>
+
+    <!-- Abonnement Premium -->
+    <div class="plan-card popular" id="plan-premium" onclick="buyPlan('premium')">
+      <div class="popular-tag" id="plan-popular-tag">⭐ POPULAIRE</div>
+      <div class="plan-icon">👑</div>
+      <div class="plan-name">Premium</div>
+      <div class="plan-price">2,99€</div>
+      <div class="plan-period" id="plan-prem-period">par mois · ou 14,99€/an (-58%)</div>
+      <div class="plan-features">
+        <div class="plan-feat">Tout du plan Basic</div>
+        <div class="plan-feat">+50 pièces / jour</div>
+        <div class="plan-feat">Tous les thèmes débloqués</div>
+        <div class="plan-feat">3 indices gratuits / jour</div>
+        <div class="plan-feat">Badge VIP 👑 sur le profil</div>
+      </div>
+      <button class="plan-btn gold" id="plan-prem-btn">S'abonner 2,99€/mois</button>
+    </div>
+
+    <div style="text-align:center;font-size:11px;color:var(--muted);padding:4px 0">
+      Les abonnements se renouvellent automatiquement. Annulable à tout moment depuis le Play Store.
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PAGE TROPHÉES ══════════ -->
+<div class="page" id="page-trophies">
+  <div style="width:100%;text-align:center;padding-top:6px">
+    <div style="font-family:'Fredoka One',sans-serif;font-size:30px;background:linear-gradient(135deg,#FFD700,#FF8C00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;" id="trophies-title">🏆 Trophées</div>
+    <div style="font-size:13px;color:var(--muted);font-weight:600" id="trophies-sub">Débloque tous les succès !</div>
+  </div>
+  <div style="width:100%"><div class="section-label" id="sl-trophies">🥇 Succès</div><div class="trophy-grid" id="trophy-grid"></div></div>
+  <div style="width:100%"><div class="section-label lb-title" id="sl-leaderboard">🌍 Classement</div><div id="leaderboard"></div></div>
+</div>
+
+<!-- ══════════ PAGE PROFIL ══════════ -->
+<div class="page" id="page-profile">
+
+  <!-- Firebase Login Card -->
+  <div id="fb-login-card" style="width:100%;background:linear-gradient(135deg,rgba(255,152,0,0.15),rgba(255,87,34,0.15));border:1px solid rgba(255,152,0,0.35);border-radius:20px;padding:20px;text-align:center;display:block">
+    <div style="font-size:36px;margin-bottom:8px">☁️</div>
+    <div style="font-family:'Fredoka One',sans-serif;font-size:20px;color:var(--yellow);margin-bottom:6px" id="fb-cloud-title">Sauvegarde Cloud</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.5" id="fb-cloud-desc">Connecte-toi pour sauvegarder ta progression en ligne et apparaître dans le classement mondial !</div>
+    <button onclick="fbSignIn()" style="width:100%;padding:13px;background:white;border:none;border-radius:50px;font-family:'Nunito',sans-serif;font-weight:900;font-size:15px;color:#1a0533;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform 0.15s" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
+      <img src="https://www.google.com/favicon.ico" width="18" height="18" style="border-radius:2px">
+      <span id="fb-google-btn-txt">Se connecter avec Google</span>
+    </button>
+  </div>
+
+  <!-- Firebase Connected Card (hidden by default) -->
+  <div id="fb-user-card" style="width:100%;background:linear-gradient(135deg,rgba(0,230,118,0.15),rgba(0,188,212,0.15));border:1px solid rgba(0,230,118,0.35);border-radius:20px;padding:16px;display:none;align-items:center;gap:14px">
+    <img id="fb-avatar" src="" width="48" height="48" style="border-radius:50%;border:2px solid #00E676;display:none">
+    <div style="font-size:36px" id="fb-avatar-emoji">👤</div>
+    <div style="flex:1">
+      <div style="font-weight:900;font-size:15px" id="fb-username">Joueur</div>
+      <div style="font-size:12px;color:#00E676;font-weight:700" id="fb-connected-status">✓ Connecté · Sauvegarde active</div>
+    </div>
+    <button onclick="fbSignOut()" style="padding:7px 14px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:20px;color:var(--muted);font-family:'Nunito',sans-serif;font-size:12px;font-weight:800;cursor:pointer" id="fb-signout-btn">Déconnexion</button>
+  </div>
+
+  <div class="profile-hero">
+    <div class="av-big">🎮</div>
+    <div class="p-name">Joueur Pro <span id="p-badge"></span></div>
+    <div class="p-level" id="p-lv-lbl">Niveau 1 · Débutant</div>
+    <div class="xp-bar">
+      <div class="xp-lbl"><span>XP</span><span id="p-xp-txt">0 / 100</span></div>
+      <div class="xp-track"><div class="xp-fill" id="p-xp-fill" style="width:0%"></div></div>
+    </div>
+  </div>
+  <div class="profile-stats">
+    <div class="ps-card"><div class="ps-icon">🎯</div><div><div class="ps-val" id="ps-lv">0</div><div class="ps-lbl" id="ps-lbl-lv">Niveaux terminés</div></div></div>
+    <div class="ps-card"><div class="ps-icon">📝</div><div><div class="ps-val" id="ps-wd">0</div><div class="ps-lbl" id="ps-lbl-wd">Mots trouvés</div></div></div>
+    <div class="ps-card"><div class="ps-icon">🪙</div><div><div class="ps-val" id="ps-co">0</div><div class="ps-lbl" id="ps-lbl-co">Pièces gagnées</div></div></div>
+    <div class="ps-card"><div class="ps-icon">🔥</div><div><div class="ps-val" id="ps-st">0</div><div class="ps-lbl" id="ps-lbl-st">Meilleure série</div></div></div>
+    <div class="ps-card"><div class="ps-icon">💡</div><div><div class="ps-val" id="ps-hi">0</div><div class="ps-lbl" id="ps-lbl-hi">Indices utilisés</div></div></div>
+    <div class="ps-card"><div class="ps-icon">📺</div><div><div class="ps-val" id="ps-ad">0</div><div class="ps-lbl" id="ps-lbl-ad">Pubs regardées</div></div></div>
+  </div>
+  <!-- Language selector -->
+  <div style="width:100%">
+    <div style="font-family:'Fredoka One',sans-serif;font-size:18px;margin-bottom:10px;display:flex;align-items:center;gap:8px">🌍 <span id="lang-section-title">Langue</span></div>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px">
+      <div style="display:flex;gap:16px;justify-content:center;width:100%">
+        <div class="lang-btn active" id="lbtn-fr" onclick="setLang('fr',this)" style="flex:1;padding:16px 10px"><div style="font-size:40px">🇫🇷</div><div class="lang-code" style="font-size:14px;margin-top:6px">Français</div></div>
+        <div class="lang-btn" id="lbtn-en" onclick="setLang('en',this)" style="flex:1;padding:16px 10px"><div style="font-size:40px">🇬🇧</div><div class="lang-code" style="font-size:14px;margin-top:6px">English</div></div>
+      </div>
+    </div>
+  </div>
+
+  <button style="width:100%;padding:13px;background:linear-gradient(135deg,#fa709a,#fee140);border:none;border-radius:50px;font-family:'Fredoka One',sans-serif;font-size:18px;color:#1a0533;cursor:pointer;" onclick="switchPage('premium')" id="profile-prem-btn">👑 Passer Premium</button>
+</div>
+
+<!-- ══════════ PAGE PARAMÈTRES ══════════ -->
+<div class="page" id="page-settings">
+  <div style="width:100%;padding-top:6px">
+    <div style="font-family:'Fredoka One',sans-serif;font-size:28px;margin-bottom:4px">⚙️ Paramètres</div>
+    <div style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:18px">Personnalise ton expérience</div>
+  </div>
+  <div style="width:100%">
+    <div class="section-label" id="settings-audio-title">🔊 Audio</div>
+    <div class="setting-row" onclick="togSet('sound')"><div class="s-icon">🔊</div><div class="s-info"><div class="s-name" id="settings-sound-name">Sons du jeu</div><div class="s-sub" id="settings-sound-sub">Effets sonores</div></div><div class="toggle on" id="tog-sound"></div></div>
+    <div class="setting-row" onclick="togSet('music')"><div class="s-icon">🎵</div><div class="s-info"><div class="s-name" id="settings-music-name">Musique</div><div class="s-sub" id="settings-music-sub">Ambiance musicale</div></div><div class="toggle on" id="tog-music"></div></div>
+  </div>
+  <div style="width:100%">
+    <div class="section-label" id="settings-game-title">🎮 Jeu</div>
+    <div class="setting-row"><div class="s-icon">⚡</div><div class="s-info"><div class="s-name" id="settings-diff-name">Difficulté</div><div class="s-sub" id="settings-diff-sub">Taille de la grille et mots</div></div><div class="diff-row"><div class="d-opt active" id="diff-easy" onclick="setDiff('easy',this)">Facile</div><div class="d-opt" id="diff-medium" onclick="setDiff('medium',this)">Moyen</div><div class="d-opt" id="diff-hard" onclick="setDiff('hard',this)">Difficile</div></div></div>
+    <div class="setting-row" onclick="togSet('vibration')"><div class="s-icon">📳</div><div class="s-info"><div class="s-name" id="settings-vib-name">Vibrations</div><div class="s-sub" id="settings-vib-sub">Retour haptique</div></div><div class="toggle on" id="tog-vibration"></div></div>
+  </div>
+  <div style="width:100%">
+    <div class="section-label" id="settings-prem-title">👑 Premium</div>
+    <div class="setting-row" onclick="switchPage('premium')"><div class="s-icon">👑</div><div class="s-info"><div class="s-name">Gérer mon abonnement</div><div class="s-sub" id="sub-status">Gratuit · Passer Premium</div></div><div style="font-size:18px;color:var(--yellow)">›</div></div>
+  </div>
+  <div style="width:100%">
+    <div class="section-label" id="settings-priv-title">🔒 Confidentialité</div>
+    <div class="setting-row" onclick="togSet('ads')"><div class="s-icon">📺</div><div class="s-info"><div class="s-name">Pubs personnalisées</div><div class="s-sub">Requis par AdMob</div></div><div class="toggle on" id="tog-ads"></div></div>
+    <div class="setting-row" onclick="showToast('Données réinitialisées','red')"><div class="s-icon">🗑️</div><div class="s-info"><div class="s-name">Réinitialiser la progression</div><div class="s-sub">Attention : irréversible</div></div><div style="font-size:18px;color:rgba(255,80,80,0.7)">›</div></div>
+  </div>
+  <div style="width:100%">
+    <div class="section-label" id="settings-about-title">ℹ️ À propos</div>
+    <div class="setting-row"><div class="s-icon">📱</div><div class="s-info"><div class="s-name">WordHunt Pro</div><div class="s-sub">Version 1.0.0</div></div></div>
+    <div class="setting-row" onclick="showToast('Merci ! ⭐⭐⭐⭐⭐','gold')"><div class="s-icon">⭐</div><div class="s-info"><div class="s-name">Noter l'application</div><div class="s-sub">Sur le Play Store</div></div><div style="font-size:18px;color:var(--muted)">›</div></div>
+    <div class="setting-row" onclick="switchPage('legal')"><div class="s-icon">📄</div><div class="s-info"><div class="s-name">Politique de confidentialité</div><div class="s-sub">Mentions légales & CGU</div></div><div style="font-size:18px;color:var(--muted)">›</div></div>
+    <div class="setting-row" onclick="switchPage('legal')"><div class="s-icon">📩</div><div class="s-info"><div class="s-name">Nous contacter</div><div class="s-sub"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="82e1edecf6e3e1f6c2f5edf0e6eaf7ecf6f2f0edace3f2f2">[email&#160;protected]</a></div></div><div style="font-size:18px;color:var(--muted)">›</div></div>
+  </div>
+  <div style="width:100%">
+    <div class="section-label" id="settings-lang-title">🌍 Langue / Language</div>
+    <div class="setting-row" id="lang-row">
+      <div class="s-icon">🌍</div>
+      <div class="s-info"><div class="s-name" id="lang-name">Français</div><div class="s-sub">Changer la langue du jeu</div></div>
+      <div style="display:flex;gap:6px">
+        <div class="d-opt active" id="lang-fr" onclick="setLang('fr',this)">🇫🇷 FR</div>
+        <div class="d-opt" id="lang-en" onclick="setLang('en',this)">🇬🇧 EN</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ TUTORIAL OVERLAY ══════════ -->
+<div class="overlay" id="tuto-ov" style="z-index:500">
+  <div class="o-card" style="width:320px;max-height:90vh;overflow-y:auto">
+    <div id="tuto-content"></div>
+  </div>
+</div>
+
+<!-- ══════════ COIN PACKS OVERLAY ══════════ -->
+<div class="overlay" id="coins-ov">
+  <div class="o-card" style="width:320px">
+    <div style="font-family:'Fredoka One',sans-serif;font-size:26px;color:var(--yellow);margin-bottom:4px" id="coins-title-txt">🪙 Acheter des pièces</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:20px" id="coins-secure-txt">Paiement sécurisé via Google Play</div>
+    <div id="coin-packs-list"></div>
+    <button onclick="document.getElementById('coins-ov').classList.remove('show')" style="width:100%;margin-top:10px;padding:11px;background:rgba(255,255,255,0.08);border:1px solid var(--border);border-radius:50px;font-family:'Nunito',sans-serif;font-size:14px;font-weight:800;color:var(--muted);cursor:pointer" id="coins-cancel-btn">Annuler</button>
+  </div>
+</div>
+
+<!-- ══════════ LEGAL PAGE ══════════ -->
+<div class="page" id="page-legal">
+  <div style="width:100%;padding-top:6px">
+    <div style="font-family:'Fredoka One',sans-serif;font-size:26px;margin-bottom:4px">📄 Mentions légales</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:18px">Dernière mise à jour : Janvier 2025</div>
+  </div>
+  <div style="width:100%;display:flex;flex-direction:column;gap:10px">
+
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px">
+      <div style="font-family:'Fredoka One',sans-serif;font-size:18px;color:var(--yellow);margin-bottom:10px">🏢 Éditeur</div>
+      <div style="font-size:13px;line-height:1.7;color:rgba(255,255,255,0.8)">
+        <b>WordHunt Pro</b><br>
+        Développeur indépendant<br>
+        Contact : <span style="color:var(--cyan)"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="86e5e9e8f2e7e5f2c6f1e9f4e2eef3e8f2f6f4e9a8e7f6f6">[email&#160;protected]</a></span><br>
+        Hébergement : Google Play Store
+      </div>
+    </div>
+
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px">
+      <div style="font-family:'Fredoka One',sans-serif;font-size:18px;color:var(--yellow);margin-bottom:10px">🔒 Politique de confidentialité</div>
+      <div style="font-size:13px;line-height:1.7;color:rgba(255,255,255,0.8)">
+        <b>Données collectées :</b><br>
+        • Données de progression (niveaux, pièces, trophées)<br>
+        • Identifiant publicitaire anonyme (AdMob)<br>
+        • Données d'achat (Google Play Billing)<br><br>
+        <b>Utilisation :</b><br>
+        • Personnalisation des publicités via Google AdMob<br>
+        • Amélioration de l'expérience utilisateur<br>
+        • Aucune vente à des tiers<br><br>
+        <b>Conservation :</b><br>
+        • Données locales : jusqu'à désinstallation<br>
+        • Données publicitaires : selon politique Google<br><br>
+        <b>Vos droits (RGPD) :</b><br>
+        • Droit d'accès, rectification, suppression<br>
+        • Droit d'opposition au traitement<br>
+        • Contact : <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="771418190316140337001805131f02190307051859160707">[email&#160;protected]</a>
+      </div>
+    </div>
+
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px">
+      <div style="font-family:'Fredoka One',sans-serif;font-size:18px;color:var(--yellow);margin-bottom:10px">📋 Conditions d'utilisation</div>
+      <div style="font-size:13px;line-height:1.7;color:rgba(255,255,255,0.8)">
+        • L'application est destinée aux joueurs de 4 ans et plus<br>
+        • Les achats intégrés sont définitifs et non remboursables sauf obligation légale<br>
+        • Les abonnements se renouvellent automatiquement sauf annulation 24h avant<br>
+        • L'éditeur se réserve le droit de modifier le contenu du jeu<br>
+        • Toute reproduction du contenu est interdite sans autorisation
+      </div>
+    </div>
+
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px">
+      <div style="font-family:'Fredoka One',sans-serif;font-size:18px;color:var(--yellow);margin-bottom:10px">🍪 Cookies & Publicités</div>
+      <div style="font-size:13px;line-height:1.7;color:rgba(255,255,255,0.8)">
+        Cette application utilise <b>Google AdMob</b> pour afficher des publicités.<br><br>
+        AdMob peut utiliser ton identifiant publicitaire pour personnaliser les annonces. Tu peux désactiver cette personnalisation dans les Paramètres de l'app.<br><br>
+        Politique de confidentialité Google : <span style="color:var(--cyan)">policies.google.com/privacy</span>
+      </div>
+    </div>
+
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px">
+      <div style="font-family:'Fredoka One',sans-serif;font-size:18px;color:var(--yellow);margin-bottom:10px">📩 Contact</div>
+      <div style="font-size:13px;line-height:1.7;color:rgba(255,255,255,0.8)">
+        Pour toute question, signalement de bug ou demande de remboursement :<br><br>
+        📧 <span style="color:var(--cyan)"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="62010d0c1603011622150d10060a170c1612100d4c031212">[email&#160;protected]</a></span><br><br>
+        Nous répondons sous 48h ouvrées.
+      </div>
+    </div>
+
+  </div>
+  <button onclick="switchPage('settings')" style="width:100%;padding:13px;background:var(--surface);border:1px solid var(--border);border-radius:50px;font-family:'Nunito',sans-serif;font-size:15px;font-weight:800;color:var(--muted);cursor:pointer;margin-top:4px" id="legal-back-btn">← Retour aux paramètres</button>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-item active" id="nav-home" onclick="switchPage('home')"><div class="ni">🏠</div><div class="nl">Accueil</div></button>
+  <button class="nav-item" id="nav-game" onclick="switchPage('game')"><div class="ni">🎮</div><div class="nl">Jouer</div></button>
+  <button class="nav-item" id="nav-shop" onclick="switchPage('shop')"><div class="ni">🛍️</div><div class="nl">Boutique</div></button>
+  <button class="nav-item" id="nav-premium" onclick="switchPage('premium')"><div class="ni">👑</div><div class="nl">Premium</div></button>
+  <button class="nav-item" id="nav-trophies" onclick="switchPage('trophies')"><div class="ni">🏆</div><div class="nl">Trophées</div></button>
+  <button class="nav-item" id="nav-profile" onclick="switchPage('profile')"><div class="ni">👤</div><div class="nl">Profil</div></button>
+</nav>
+
+</div><!-- /app -->
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Win overlay -->
+<div class="overlay" id="win-ov">
+  <div class="o-card">
+    <div class="win-trophy">🏆</div>
+    <div class="win-title" id="win-title-txt">Bravo !</div>
+    <div class="win-lvl" id="win-lvl-txt">Niveau 1 terminé !</div>
+    <div class="win-stars" id="win-stars">⭐⭐⭐</div>
+    <div class="win-reward" id="win-rwd">+60 🪙</div>
+    <button class="btn-win-next" id="btn-next-lv" onclick="nextLevel()">Niveau suivant ▶</button>
+    <button class="btn-win-double" id="btn-double-coins" onclick="watchAd(0,doubleRwd)">📺 Doubler les pièces</button>
+  </div>
+</div>
+
+<!-- Interstitial overlay -->
+<div class="overlay" id="inters-ov">
+  <div class="o-card inters-card">
+    <div style="font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase" id="ad-label-txt">Publicité</div>
+    <div class="inters-title">📺 Partenaire AdMob</div>
+    <div class="inters-mock">📱</div>
+    <div style="font-size:13px;color:var(--muted)" id="inters-ends-txt">La pub se termine dans</div>
+    <div class="inters-count" id="inters-count">5</div>
+    <button class="btn-inters-skip" id="inters-skip" onclick="closeInters()"><span id="inters-skip-txt">✕ Fermer et continuer</span></button>
+  </div>
+</div>
+
+<!-- Chest overlay -->
+<div class="overlay" id="chest-ov">
+  <div class="o-card chest-card">
+    <div class="chest-icon" id="chest-icon">🎁</div>
+    <div class="chest-title" id="chest-title-txt">Coffre Bonus !</div>
+    <div style="font-size:14px;color:var(--muted);margin-bottom:8px" id="chest-msg">Niveau 10 atteint !</div>
+    <div class="chest-reward" id="chest-rwd">+100 🪙</div>
+    <button class="btn-chest" id="btn-chest-claim" onclick="closeChest()">🎉 Réclamer !</button>
+  </div>
+</div>
+
+<!-- Video Ad modal -->
+<div class="ad-modal" id="ad-modal">
+  <div class="ad-modal-card">
+    <div class="ad-modal-title">📺 Publicité</div>
+    <div style="font-size:11px;color:var(--muted)">Partenaire AdMob</div>
+    <div class="ad-mock-img">📱</div>
+    <div style="font-size:13px;color:var(--muted)">Fin dans</div>
+    <div class="ad-count" id="ad-count">5</div>
+    <button class="ad-claim-btn" id="ad-claim" onclick="closeAd()" id="ad-claim-txt">✓ Réclamer ma récompense</button>
+  </div>
+</div>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+// ══════════════════════════════════════════════════════
+// DATA — 50 niveaux fixes + infinis après
+// ══════════════════════════════════════════════════════
+
+// BILINGUAL LEVEL DATA — FR and EN words per level
+const THEMES_DATA_FR = [
+  {t:'🐾 Animaux',     w:['CHAT','CHIEN','LION','OURS','LOUP','CERF']},
+  {t:'⚽ Sport',       w:['FOOT','RUGBY','TENNIS','GOLF','BOXE','VELO']},
+  {t:'🍕 Cuisine',     w:['PIZZA','SOUPE','TARTE','PAIN','SUCRE','SEL']},
+  {t:'🌍 Pays',        w:['FRANCE','ITALIE','JAPON','CHINE','ESPAGNE','PERU']},
+  {t:'🎨 Couleurs',    w:['ROUGE','BLEU','VERT','NOIR','BLANC','OR']},
+  {t:'🌿 Nature',      w:['FORET','OCEAN','DESERT','NEIGE','PLUIE','VENT']},
+  {t:'🏙️ Villes',      w:['PARIS','ROME','TOKYO','MIAMI','OSLO','LIMA']},
+  {t:'🎵 Musique',     w:['PIANO','GUITARE','FLUTE','VIOLON','BASSE','HARPE']},
+  {t:'🚗 Transports',  w:['AUTO','TRAIN','AVION','BATEAU','METRO','TAXI']},
+  {t:'🌟 Espace',      w:['LUNE','SOLEIL','ETOILE','MARS','VENUS','ORION']},
+  {t:'👗 Mode',        w:['ROBE','JEAN','VESTE','JUPE','MANTEAU','SHORT']},
+  {t:'🏠 Maison',      w:['TABLE','CHAISE','LAMPE','PORTE','CANAPE','TOIT']},
+  {t:'🐠 Mer',         w:['REQUIN','BALEINE','DAUPHIN','CRABE','PIEUVRE','THON']},
+  {t:'🌺 Fleurs',      w:['ROSE','TULIPE','LILAS','CACTUS','IRIS','LOTUS']},
+  {t:'🍎 Fruits',      w:['POMME','POIRE','MELON','RAISIN','MANGUE','KIWI']},
+  {t:'🧪 Science',     w:['ATOME','LASER','RADAR','ROBOT','CLONE','ONDES']},
+  {t:'🏔️ Relief',      w:['MONTAGNE','VALLEE','PLAINE','FALAISE','COLLINE','DUNE']},
+  {t:'🎭 Arts',        w:['DANSE','OPERA','CINEMA','THEATRE','DESSIN','PHOTO']},
+  {t:'📚 Ecole',       w:['LIVRE','CRAYON','STYLO','CAHIER','REGLE','GOMME']},
+  {t:'🧁 Desserts',    w:['GATEAU','TARTE','MOUSSE','CREPE','BISCUIT','FLAN']},
+  {t:'🦁 Safari',      w:['GIRAFE','ZEBRE','ELEPHANT','TIGRE','PANTHERE','GORILLE']},
+  {t:'🌊 Surf',        w:['VAGUE','PLANCHE','PALMES','BOUEE','SABLE','ECUME']},
+  {t:'🎪 Cirque',      w:['CLOWN','ACROBATE','JONGLEUR','TRAPEZE','TIGRE','MAGIE']},
+  {t:'🍜 Asie',        w:['RAMEN','SUSHI','TEMPURA','TOFU','WASABI','MISO']},
+  {t:'🏋️ Fitness',     w:['MUSCULATION','CARDIO','SOUPLESSE','ABDOS','SQUATS','YOGA']},
+  {t:'🎮 Gaming',      w:['JOUEUR','QUETE','ARENE','BOUCLIER','MAGIE','NIVEAU']},
+  {t:'🚀 NASA',        w:['FUSEE','ASTRONAUTE','SATELLITE','COMETE','METEORE','ORBITE']},
+  {t:'🎸 Rock',        w:['GUITARE','BATTERIE','AMPLI','CONCERT','SCENE','SOLO']},
+  {t:'🍷 Gastronomie', w:['TRUFFE','HOMARD','CAVIAR','COGNAC','SORBET','FOIE']},
+  {t:'🌏 Géographie',  w:['AMAZONE','HIMALAYA','SAHARA','ARCTIQUE','COLORADO','NIAGARA']},
+  {t:'🧩 Logique',     w:['ENIGME','PARADOXE','AXIOME','THEOREME','PRISME','LOGIQUE']},
+  {t:'🎯 Précision',   w:['CIBLE','TRAJECTOIRE','PRECISION','EQUILIBRE','TENSION','FLECHE']},
+  {t:'🔬 Biologie',    w:['CELLULE','NOYAU','MITOSE','ENZYME','PROTEINE','NEURONE']},
+  {t:'⚗️ Chimie',      w:['MOLECULE','ELECTRON','PROTON','NEUTRON','ISOTOPE','LIAISON']},
+  {t:'🏛️ Histoire',    w:['PHARAON','CROISADE','RENAISSANCE','REVOLUTION','EMPIRE','ROME']},
+  {t:'🌐 Internet',    w:['SERVEUR','RESEAU','PROTOCOLE','NAVIGATEUR','MOTEUR','CRYPTAGE']},
+  {t:'🎨 Peinture',    w:['TOILE','PINCEAU','PALETTE','AQUARELLE','PORTRAIT','NUANCE']},
+  {t:'🌋 Géologie',    w:['VOLCAN','SEISME','MAGMA','STALACTITE','MINERAI','EROSION']},
+  {t:'🦋 Insectes',    w:['PAPILLON','ABEILLE','MOUSTIQUE','LIBELLULE','FOURMI','SCARABEE']},
+  {t:'🧠 Cerveau',     w:['SYNAPSE','CORTEX','NEURONE','REFLEXE','INSTINCT','MEMOIRE']},
+  {t:'🎭 Shakespeare', w:['HAMLET','OTHELLO','MACBETH','ROMEO','JULIET','PROSPERO']},
+  {t:'🌌 Cosmos',      w:['GALAXIE','NEBULEUSE','QUASAR','SUPERNOVA','PULSAR','TROU']},
+  {t:'🏺 Mythologie',  w:['ZEUS','ATHENA','HERCULE','POSEIDON','APOLLON','ARTEMIS']},
+  {t:'🎯 Stratégie',   w:['TACTIQUE','OFFENSIVE','DEFENSE','ALLIANCE','VICTOIRE','SIEGE']},
+  {t:'🌿 Botanique',   w:['RACINE','POLLEN','SPORE','GREFFE','CHLOROPHYLLE','GRAINE']},
+  {t:'⚡ Physique',    w:['ENERGIE','VITESSE','INERTIE','GRAVITE','ONDE','TENSION']},
+  {t:'🎺 Jazz',        w:['RYTHME','HARMONIE','SYNCOPE','SWING','BLUES','IMPROVISATION']},
+  {t:'🏆 Champions',   w:['CHAMPION','RECORD','MEDAILLE','PODIUM','VICTOIRE','EXPLOIT']},
+  {t:'🌸 Japon',       w:['KIMONO','GEISHA','SAMURAI','BONSAI','ORIGAMI','MANGA']},
+  {t:'🎊 Fête',        w:['BALLON','CONFETTI','GATEAU','BOUGIE','SURPRISE','TROMPETTE']},
+];
+
+const THEMES_DATA_EN = [
+  {t:'🐾 Animals',     w:['CAT','DOG','LION','BEAR','WOLF','DEER']},
+  {t:'⚽ Sports',      w:['SOCCER','RUGBY','TENNIS','GOLF','BOXING','CYCLING']},
+  {t:'🍕 Food',        w:['PIZZA','SOUP','PIE','BREAD','SUGAR','SALT']},
+  {t:'🌍 Countries',   w:['FRANCE','ITALY','JAPAN','CHINA','SPAIN','PERU']},
+  {t:'🎨 Colors',      w:['RED','BLUE','GREEN','BLACK','WHITE','GOLD']},
+  {t:'🌿 Nature',      w:['FOREST','OCEAN','DESERT','SNOW','RAIN','WIND']},
+  {t:'🏙️ Cities',      w:['PARIS','ROME','TOKYO','MIAMI','OSLO','LIMA']},
+  {t:'🎵 Music',       w:['PIANO','GUITAR','FLUTE','VIOLIN','BASS','HARP']},
+  {t:'🚗 Transport',   w:['CAR','TRAIN','PLANE','BOAT','METRO','TAXI']},
+  {t:'🌟 Space',       w:['MOON','SUN','STAR','MARS','VENUS','ORION']},
+  {t:'👗 Fashion',     w:['DRESS','JEANS','JACKET','SKIRT','COAT','SHORTS']},
+  {t:'🏠 Home',        w:['TABLE','CHAIR','LAMP','DOOR','SOFA','ROOF']},
+  {t:'🐠 Ocean',       w:['SHARK','WHALE','DOLPHIN','CRAB','OCTOPUS','TUNA']},
+  {t:'🌺 Flowers',     w:['ROSE','TULIP','LILAC','CACTUS','IRIS','LOTUS']},
+  {t:'🍎 Fruits',      w:['APPLE','PEAR','MELON','GRAPE','MANGO','KIWI']},
+  {t:'🧪 Science',     w:['ATOM','LASER','RADAR','ROBOT','CLONE','WAVE']},
+  {t:'🏔️ Landscape',   w:['MOUNTAIN','VALLEY','PLAIN','CLIFF','HILL','DUNE']},
+  {t:'🎭 Arts',        w:['DANCE','OPERA','CINEMA','THEATRE','DRAWING','PHOTO']},
+  {t:'📚 School',      w:['BOOK','PENCIL','PEN','NOTEBOOK','RULER','ERASER']},
+  {t:'🧁 Desserts',    w:['CAKE','PIE','MOUSSE','CREPE','COOKIE','FLAN']},
+  {t:'🦁 Safari',      w:['GIRAFFE','ZEBRA','ELEPHANT','TIGER','PANTHER','GORILLA']},
+  {t:'🌊 Surf',        w:['WAVE','BOARD','FINS','BUOY','SAND','FOAM']},
+  {t:'🎪 Circus',      w:['CLOWN','ACROBAT','JUGGLER','TRAPEZE','TIGER','MAGIC']},
+  {t:'🍜 Asia',        w:['RAMEN','SUSHI','TEMPURA','TOFU','WASABI','MISO']},
+  {t:'🏋️ Fitness',     w:['WORKOUT','CARDIO','STRETCHING','ABDOMEN','SQUATS','YOGA']},
+  {t:'🎮 Gaming',      w:['PLAYER','QUEST','ARENA','SHIELD','MAGIC','LEVEL']},
+  {t:'🚀 NASA',        w:['ROCKET','ASTRONAUT','SATELLITE','COMET','METEOR','ORBIT']},
+  {t:'🎸 Rock',        w:['GUITAR','DRUMS','AMPLIFIER','CONCERT','STAGE','SOLO']},
+  {t:'🍷 Gastronomy',  w:['TRUFFLE','LOBSTER','CAVIAR','COGNAC','SORBET','LIVER']},
+  {t:'🌏 Geography',   w:['AMAZON','HIMALAYA','SAHARA','ARCTIC','COLORADO','NIAGARA']},
+  {t:'🧩 Logic',       w:['ENIGMA','PARADOX','AXIOM','THEOREM','PRISM','LOGIC']},
+  {t:'🎯 Precision',   w:['TARGET','TRAJECTORY','PRECISION','BALANCE','TENSION','ARROW']},
+  {t:'🔬 Biology',     w:['CELL','NUCLEUS','MITOSIS','ENZYME','PROTEIN','NEURON']},
+  {t:'⚗️ Chemistry',   w:['MOLECULE','ELECTRON','PROTON','NEUTRON','ISOTOPE','BOND']},
+  {t:'🏛️ History',     w:['PHARAOH','CRUSADE','RENAISSANCE','REVOLUTION','EMPIRE','ROME']},
+  {t:'🌐 Internet',    w:['SERVER','NETWORK','PROTOCOL','BROWSER','ENGINE','CRYPTO']},
+  {t:'🎨 Painting',    w:['CANVAS','BRUSH','PALETTE','WATERCOLOR','PORTRAIT','SHADE']},
+  {t:'🌋 Geology',     w:['VOLCANO','EARTHQUAKE','MAGMA','STALACTITE','MINERAL','EROSION']},
+  {t:'🦋 Insects',     w:['BUTTERFLY','BEE','MOSQUITO','DRAGONFLY','ANT','BEETLE']},
+  {t:'🧠 Brain',       w:['SYNAPSE','CORTEX','NEURON','REFLEX','INSTINCT','MEMORY']},
+  {t:'🎭 Shakespeare', w:['HAMLET','OTHELLO','MACBETH','ROMEO','JULIET','PROSPERO']},
+  {t:'🌌 Cosmos',      w:['GALAXY','NEBULA','QUASAR','SUPERNOVA','PULSAR','BLACKHOLE']},
+  {t:'🏺 Mythology',   w:['ZEUS','ATHENA','HERCULES','POSEIDON','APOLLO','ARTEMIS']},
+  {t:'🎯 Strategy',    w:['TACTICS','OFFENSIVE','DEFENSE','ALLIANCE','VICTORY','SIEGE']},
+  {t:'🌿 Botany',      w:['ROOT','POLLEN','SPORE','GRAFT','CHLOROPHYLL','SEED']},
+  {t:'⚡ Physics',     w:['ENERGY','SPEED','INERTIA','GRAVITY','WAVE','TENSION']},
+  {t:'🎺 Jazz',        w:['RHYTHM','HARMONY','SYNCOPATION','SWING','BLUES','IMPROVISATION']},
+  {t:'🏆 Champions',   w:['CHAMPION','RECORD','MEDAL','PODIUM','VICTORY','EXPLOIT']},
+  {t:'🌸 Japan',       w:['KIMONO','GEISHA','SAMURAI','BONSAI','ORIGAMI','MANGA']},
+  {t:'🎊 Party',       w:['BALLOON','CONFETTI','CAKE','CANDLE','SURPRISE','TRUMPET']},
+];
+
+function getLevelData(n) {
+  const data = currentLang === 'en' ? THEMES_DATA_EN : THEMES_DATA_FR;
+  if(n < data.length) return data[n];
+  const themeIdx = n % data.length;
+  const base = data[themeIdx];
+  return { t: base.t + ' ★', w: [...base.w].sort(()=>Math.random()-0.5).slice(0,6) };
+}
+
+// getLevelData is now bilingual — defined above with THEMES_DATA_FR/EN
+
+function getLevelDifficulty(n) {
+  if(n < 10) return { size:8,  dirs:4 };
+  if(n < 25) return { size:10, dirs:6 };
+  if(n < 40) return { size:11, dirs:8 };
+  return           { size:12, dirs:8 };
+}
+
+const SHOP_THEMES_DATA = [
+  {id:'default',fr:{name:'Galaxie',desc:'Thème par défaut'},en:{name:'Galaxy',desc:'Default theme'},icon:'🌌',price:0,bg:'linear-gradient(160deg,#1a0533 0%,#2d0a5e 40%,#1a1a6e 100%)'},
+  {id:'sunset', fr:{name:'Coucher de soleil',desc:'Tons chauds'},en:{name:'Sunset',desc:'Warm tones'},icon:'🌅',price:120,bg:'linear-gradient(160deg,#1a0510 0%,#4a1a05 40%,#6e3a00 100%)'},
+  {id:'ocean',  fr:{name:'Océan',desc:'Bleu profond'},en:{name:'Ocean',desc:'Deep blue'},icon:'🌊',price:150,bg:'linear-gradient(160deg,#001a3a 0%,#002a5e 40%,#001a6e 100%)'},
+  {id:'forest', fr:{name:'Forêt',desc:'Vert naturel'},en:{name:'Forest',desc:'Natural green'},icon:'🌲',price:150,bg:'linear-gradient(160deg,#051a05 0%,#0a3a1a 40%,#0a4a1a 100%)'},
+  {id:'candy',  fr:{name:'Bonbons',desc:'Couleurs vives'},en:{name:'Candy',desc:'Vivid colors'},icon:'🍬',price:200,bg:'linear-gradient(160deg,#2a0533 0%,#5e0a3a 40%,#6e0a5a 100%)'},
+  {id:'night',  fr:{name:'Minuit',desc:'Ultra sombre'},en:{name:'Midnight',desc:'Ultra dark'},icon:'🌙',price:100,bg:'linear-gradient(160deg,#030308 0%,#080818 40%,#030310 100%)'},
+];
+const SHOP_FONTS_DATA = [
+  {id:'normal',fr:{name:'Standard',desc:'Police par défaut'},en:{name:'Standard',desc:'Default font'},icon:'Aa',price:0},
+  {id:'bold',  fr:{name:'XXL Gras',desc:'Très visible'},en:{name:'XXL Bold',desc:'Very readable'},icon:'𝗔𝗮',price:80},
+  {id:'serif', fr:{name:'Élégant',desc:'Style classique'},en:{name:'Elegant',desc:'Classic style'},icon:'𝐴𝑎',price:80},
+  {id:'mono',  fr:{name:'Rétro',desc:'Style machine'},en:{name:'Retro',desc:'Machine style'},icon:'Ā',price:80},
+];
+const SHOP_EFFECTS_DATA = [
+  {id:'none',    fr:{name:'Aucun',desc:'Sans effet'},en:{name:'None',desc:'No effect'},icon:'⬜',price:0},
+  {id:'confetti',fr:{name:'Confettis',desc:'Pluie de confettis'},en:{name:'Confetti',desc:'Rain of confetti'},icon:'🎊',price:100},
+  {id:'stars',   fr:{name:'Étoiles',desc:"Explosion d'étoiles"},en:{name:'Stars',desc:'Star explosion'},icon:'⭐',price:100},
+  {id:'firework',fr:{name:"Feux d'artifice",desc:'Spectaculaire !'},en:{name:'Fireworks',desc:'Spectacular!'},icon:'🎆',price:150},
+];
+function localizedItems(data){ return data.map(d=>({...d, name:d[currentLang]?.name||d.fr.name, desc:d[currentLang]?.desc||d.fr.desc})); }
+function get_SHOP_THEMES(){ return localizedItems(SHOP_THEMES_DATA); }
+function get_SHOP_FONTS(){ return localizedItems(SHOP_FONTS_DATA); }
+function get_SHOP_EFFECTS(){ return localizedItems(SHOP_EFFECTS_DATA); }
+const TROPHIES_DATA = [
+  {id:'t1', icon:'🥇',fr:{name:'Premier pas',desc:'Terminer niveau 1'},en:{name:'First Step',desc:'Complete level 1'},goal:1,type:'levels'},
+  {id:'t2', icon:'📝',fr:{name:'Vocabulaire',desc:'Trouver 10 mots'},en:{name:'Vocabulary',desc:'Find 10 words'},goal:10,type:'words'},
+  {id:'t3', icon:'🎯',fr:{name:'Habitué',desc:'Terminer 5 niveaux'},en:{name:'Regular',desc:'Complete 5 levels'},goal:5,type:'levels'},
+  {id:'t4', icon:'🔥',fr:{name:'En feu !',desc:'3 jours de suite'},en:{name:'On Fire!',desc:'3 days in a row'},goal:3,type:'streak'},
+  {id:'t5', icon:'💰',fr:{name:'Riche !',desc:'Gagner 100 pièces'},en:{name:'Rich!',desc:'Earn 100 coins'},goal:100,type:'coins'},
+  {id:'t6', icon:'🏆',fr:{name:'Expert',desc:'Terminer 10 niveaux'},en:{name:'Expert',desc:'Complete 10 levels'},goal:10,type:'levels'},
+  {id:'t7', icon:'📚',fr:{name:'Bibliothèque',desc:'Trouver 50 mots'},en:{name:'Library',desc:'Find 50 words'},goal:50,type:'words'},
+  {id:'t8', icon:'⚡',fr:{name:'Invincible !',desc:'7 jours de suite'},en:{name:'Invincible!',desc:'7 days in a row'},goal:7,type:'streak'},
+  {id:'t9', icon:'🌟',fr:{name:'Légende',desc:'Terminer 25 niveaux'},en:{name:'Legend',desc:'Complete 25 levels'},goal:25,type:'levels'},
+  {id:'t10',icon:'💎',fr:{name:'Diamant',desc:'Trouver 100 mots'},en:{name:'Diamond',desc:'Find 100 words'},goal:100,type:'words'},
+];
+function getTROPHIES(){ return TROPHIES_DATA.map(t=>({...t,name:t[currentLang]?.name||t.fr.name,desc:t[currentLang]?.desc||t.fr.desc})); }
+const LEADERBOARD = [
+  {rank:1,name:'Sophie M.',  av:'👑',score:12840,me:false},
+  {rank:2,name:'Lucas R.',   av:'🏆',score:9620, me:false},
+  {rank:3,name:'Léa D.',     av:'⭐',score:7450, me:false},
+  {rank:4,name:'Toi',        av:'🎮',score:0,    me:true },
+  {rank:5,name:'Antoine B.', av:'🎯',score:3210, me:false},
+];
+
+const DIRS_ALL = [[0,1],[1,0],[1,1],[0,-1],[-1,0],[-1,-1],[1,-1],[-1,1]];
+const MILESTONES = [10,20,30,40,50]; // niveaux avec coffre bonus
+
+// ══════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════
+let coins=150, curLevel=0;
+let grid=[], wordPlacements={}, foundWords=new Set();
+let selecting=false, startCell=null, curCells=[];
+let adCb=null, intersCb=null;
+let streak=0, bestStreak=0, dailyClaimed=false;
+let stats={levels:0,words:0,coinsEarned:150,hints:0,ads:0};
+let owned={themes:['default'],fonts:['normal'],effects:['none']};
+let active={theme:'default',font:'normal',effect:'none'};
+let lastRwd=0, gamesPlayed=0;
+let completedLevels=new Set();
+let settings={sound:true,music:true,vibration:true,ads:true};
+let premiumStatus='free'; // 'free' | 'noad' | 'basic' | 'premium'
+let freeHintsLeft=0;
+
+// ══════════════════════════════════════════════════════
+// NAV
+// ══════════════════════════════════════════════════════
+function switchPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const nb=document.getElementById('nav-'+id);
+  if(nb)nb.classList.add('active');
+  syncAll();
+  if(id==='shop')renderShop();
+  if(id==='trophies')renderTrophies();
+  if(id==='profile')renderProfile();
+  if(id==='home')renderHome();
+  saveGame();
+}
+function goPlay(){switchPage('game');}
+
+// ══════════════════════════════════════════════════════
+// GRID ENGINE
+// ══════════════════════════════════════════════════════
+function genGrid(words, size, dirCount){
+  const dirs = DIRS_ALL.slice(0, dirCount);
+  grid=Array.from({length:size},()=>Array(size).fill(''));
+  wordPlacements={};
+  for(const word of words){
+    for(let a=0;a<300;a++){
+      const dir=dirs[Math.floor(Math.random()*dirs.length)];
+      const row=Math.floor(Math.random()*size),col=Math.floor(Math.random()*size);
+      const cells=[];let r=row,c=col,fits=true;
+      for(const ch of word){
+        if(r<0||r>=size||c<0||c>=size){fits=false;break;}
+        if(grid[r][c]&&grid[r][c]!==ch){fits=false;break;}
+        cells.push([r,c]);r+=dir[0];c+=dir[1];
+      }
+      if(fits){cells.forEach(([rr,cc],i)=>grid[rr][cc]=word[i]);wordPlacements[word]=cells;break;}
+    }
+  }
+  const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for(let r=0;r<size;r++)for(let c=0;c<size;c++)if(!grid[r][c])grid[r][c]=abc[Math.floor(Math.random()*26)];
+}
+
+function startLevel(){
+  foundWords.clear();
+  const lvData=getLevelData(curLevel);
+  const diff=getLevelDifficulty(curLevel);
+  document.getElementById('g-lvl').textContent=`Niveau ${curLevel+1}`;
+  document.getElementById('g-theme').textContent=lvData.t;
+  genGrid(lvData.w, diff.size, diff.dirs);
+  renderGridDOM(diff.size);
+  renderWordListDOM(lvData.w);
+  updateProg();
+  // Hide banner if premium
+  const banner=document.getElementById('ad-banner-game');
+  if(banner) banner.className='ad-banner'+(premiumStatus!=='free'?' hidden':'');
+}
+
+function renderGridDOM(size){
+  const g=document.getElementById('grid');
+  g.style.gridTemplateColumns=`repeat(${size},1fr)`;
+  g.innerHTML='';
+  for(let r=0;r<size;r++)for(let c=0;c<size;c++){
+    const cell=document.createElement('div');
+    cell.className='cell';cell.textContent=grid[r][c];
+    cell.dataset.r=r;cell.dataset.c=c;
+    cell.addEventListener('mousedown',()=>startSel(r,c));
+    cell.addEventListener('mouseover',()=>moveSel(r,c));
+    cell.addEventListener('touchstart',e=>{e.preventDefault();startSel(r,c);},{passive:false});
+    cell.addEventListener('touchmove',e=>{
+      e.preventDefault();
+      const t=e.touches[0],el=document.elementFromPoint(t.clientX,t.clientY);
+      if(el&&el.dataset.r!==undefined)moveSel(+el.dataset.r,+el.dataset.c);
+    },{passive:false});
+    refreshCell(cell,r,c);
+    g.appendChild(cell);
+  }
+  document.addEventListener('mouseup',endSel);
+  document.addEventListener('touchend',endSel);
+}
+
+function refreshCell(cell,r,c){
+  cell.classList.remove('selecting','found','hint-cell');
+  const isFound=[...foundWords].some(w=>wordPlacements[w]?.some(([wr,wc])=>wr===r&&wc===c));
+  if(isFound)cell.classList.add('found');
+}
+function refreshAll(){document.querySelectorAll('#grid .cell').forEach(c=>refreshCell(c,+c.dataset.r,+c.dataset.c));}
+
+function renderWordListDOM(words){
+  const wl=document.getElementById('word-list');wl.innerHTML='';
+  words.forEach(w=>{
+    const chip=document.createElement('div');
+    chip.className='word-chip'+(foundWords.has(w)?' found':'');
+    chip.textContent=w;chip.id='chip-'+w;wl.appendChild(chip);
+  });
+}
+
+function updateProg(){
+  const lvData=getLevelData(curLevel);
+  const found=foundWords.size,total=lvData.w.length;
+  document.getElementById('g-prog').style.width=(found/total*100)+'%';
+  document.getElementById('g-prog-txt').textContent=`${found} / ${total}`;
+}
+
+// ══════════════════════════════════════════════════════
+// SELECTION
+// ══════════════════════════════════════════════════════
+function startSel(r,c){selecting=true;startCell=[r,c];curCells=[[r,c]];hlSel();}
+function moveSel(r,c){
+  if(!selecting)return;
+  const [sr,sc]=startCell,dr=r-sr,dc=c-sc,len=Math.max(Math.abs(dr),Math.abs(dc));
+  if(!len){curCells=[[sr,sc]];hlSel();return;}
+  let sR=dr?dr/Math.abs(dr):0,sC=dc?dc/Math.abs(dc):0;
+  if(Math.abs(dr)!==Math.abs(dc)&&dr&&dc){if(Math.abs(dr)>Math.abs(dc))sC=0;else sR=0;}
+  const cells=[];
+  const size=grid.length;
+  for(let i=0;i<=len;i++){const rr=sr+i*sR,cc=sc+i*sC;if(rr>=0&&rr<size&&cc>=0&&cc<size)cells.push([rr,cc]);}
+  curCells=cells;hlSel();
+}
+function hlSel(){
+  document.querySelectorAll('#grid .cell').forEach(cell=>{
+    const r=+cell.dataset.r,c=+cell.dataset.c;
+    const isSel=curCells.some(([rr,cc])=>rr===r&&cc===c);
+    refreshCell(cell,r,c);
+    if(isSel)cell.classList.add('selecting');
+  });
+}
+function endSel(){
+  if(!selecting)return;
+  selecting=false;
+  const word=curCells.map(([r,c])=>grid[r][c]).join('');
+  const wordRev=[...word].reverse().join('');
+  const lvData=getLevelData(curLevel);
+  let matched=null;
+  for(const w of lvData.w)if((w===word||w===wordRev)&&!foundWords.has(w)){matched=w;break;}
+  if(matched){
+    foundWords.add(matched);stats.words++;
+    const chip=document.getElementById('chip-'+matched);
+    if(chip)chip.classList.add('found');
+    refreshAll();updateProg();
+    showToast('✅ '+matched+' !','green');
+    addCoins(10);spawnCoinFloat();
+    if(foundWords.size===lvData.w.length)setTimeout(showWin,700);
+  }
+  curCells=[];
+  document.querySelectorAll('#grid .cell.selecting').forEach(c=>c.classList.remove('selecting'));
+}
+
+// ══════════════════════════════════════════════════════
+// WIN
+// ══════════════════════════════════════════════════════
+function showWin(){
+  lastRwd=50+curLevel*5;
+  stats.levels++;completedLevels.add(curLevel);gamesPlayed++;
+  document.getElementById('win-lvl-txt').textContent=`Niveau ${curLevel+1} terminé !`;
+  document.getElementById('win-rwd').textContent=`+${lastRwd} 🪙`;
+  document.getElementById('win-stars').textContent='⭐⭐⭐';
+  document.getElementById('win-ov').classList.add('show');
+  addCoins(lastRwd);
+  LEADERBOARD.find(l=>l.me).score+=lastRwd;
+  if(active.effect==='confetti')launchConfetti();
+  else if(active.effect==='stars')launchStars();
+  else if(active.effect==='firework'){launchConfetti();launchStars();}
+}
+
+function nextLevel(){
+  document.getElementById('win-ov').classList.remove('show');
+  curLevel++;
+  // Check milestone chest
+  if(MILESTONES.includes(curLevel)){
+    setTimeout(()=>showChest(curLevel),400);
+  } else {
+    // Interstitial every 3 games (only free users)
+    if(gamesPlayed>0 && gamesPlayed%3===0 && premiumStatus==='free'){
+      showInters(()=>{startLevel();renderHome();});
+    } else {
+      startLevel();renderHome();
+    }
+  }
+}
+
+function doubleRwd(){
+  addCoins(lastRwd);
+  showToast('🎉 Pièces doublées !','gold');
+  document.getElementById('win-rwd').textContent=`+${lastRwd*2} 🪙 au total`;
+}
+
+// ══════════════════════════════════════════════════════
+// INTERSTITIAL
+// ══════════════════════════════════════════════════════
+function showInters(cb){
+  intersCb=cb;
+  const ov=document.getElementById('inters-ov');
+  const cnt=document.getElementById('inters-count');
+  const skip=document.getElementById('inters-skip');
+  ov.classList.add('show');skip.style.display='none';cnt.textContent='5';
+  let c=5;
+  const iv=setInterval(()=>{
+    c--;cnt.textContent=c;
+    if(c<=0){clearInterval(iv);skip.style.display='block';cnt.textContent='✕';}
+  },1000);
+}
+function closeInters(){
+  document.getElementById('inters-ov').classList.remove('show');
+  if(intersCb){intersCb();intersCb=null;}
+}
+
+// ══════════════════════════════════════════════════════
+// CHEST BONUS
+// ══════════════════════════════════════════════════════
+function showChest(lvl){
+  const rewards={10:{icon:'🎁',msg:'Niveau 10 atteint !',coins:100},20:{icon:'💎',msg:'Niveau 20 atteint !',coins:200},30:{icon:'👑',msg:'Niveau 30 atteint !',coins:300},40:{icon:'🔮',msg:'Niveau 40 atteint !',coins:400},50:{icon:'🌟',msg:'Niveau 50 atteint !',coins:500}};
+  const r=rewards[lvl]||{icon:'🎁',msg:`Niveau ${lvl} atteint !`,coins:50};
+  document.getElementById('chest-icon').textContent=r.icon;
+  document.getElementById('chest-msg').textContent=r.msg;
+  document.getElementById('chest-rwd').textContent=`+${r.coins} 🪙`;
+  document.getElementById('chest-ov').classList.add('show');
+  addCoins(r.coins);
+}
+function closeChest(){
+  document.getElementById('chest-ov').classList.remove('show');
+  startLevel();renderHome();
+}
+
+// ══════════════════════════════════════════════════════
+// POWERUPS
+// ══════════════════════════════════════════════════════
+function usePU(type){
+  const costs={letter:20,word:50,skip:80};
+  const cost=costs[type];
+  // Free hints for premium
+  if(type==='letter' && freeHintsLeft>0){
+    freeHintsLeft--;showToast('💡 Indice gratuit ! ('+freeHintsLeft+' restants)','purple');
+    doHint('letter',0);return;
+  }
+  if(coins<cost){showToast('Pas assez de pièces !','red');return;}
+  stats.hints++;doHint(type,cost);
+}
+
+function doHint(type,cost){
+  const lvData=getLevelData(curLevel);
+  const remaining=lvData.w.filter(w=>!foundWords.has(w));
+  if(!remaining.length)return;
+  if(type==='letter'){
+    const word=remaining[Math.floor(Math.random()*remaining.length)];
+    const cells=wordPlacements[word]||[];if(!cells.length)return;
+    const [r,c]=cells[Math.floor(Math.random()*cells.length)];
+    const cell=document.querySelector(`#grid .cell[data-r="${r}"][data-c="${c}"]`);
+    if(cell){cell.classList.add('hint-cell');setTimeout(()=>cell.classList.remove('hint-cell'),3000);}
+    addCoins(-cost);showToast('💡 Indice révélé !','blue');
+  } else if(type==='word'){
+    const word=remaining[Math.floor(Math.random()*remaining.length)];
+    foundWords.add(word);stats.words++;
+    const chip=document.getElementById('chip-'+word);
+    if(chip)chip.classList.add('found');
+    refreshAll();updateProg();
+    addCoins(-cost);showToast('🔍 '+word+' révélé !','blue');
+    if(foundWords.size===getLevelData(curLevel).w.length)setTimeout(showWin,600);
+  } else {
+    addCoins(-cost);showToast('⏭️ Niveau passé !','blue');
+    setTimeout(nextLevel,600);
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// DAILY BONUS
+// ══════════════════════════════════════════════════════
+function claimDaily(){
+  if(dailyClaimed){showToast('Déjà réclamé aujourd\'hui !','red');return;}
+  streak++;if(streak>bestStreak)bestStreak=streak;
+  dailyClaimed=true;
+  let reward=20+streak*10;
+  if(premiumStatus==='basic')reward+=20;
+  if(premiumStatus==='premium')reward+=50;
+  addCoins(reward);
+  showToast('🎁 Bonus +'+reward+' 🪙 — Jour '+streak,'gold');
+  document.getElementById('daily-btn').disabled=true;
+  document.getElementById('daily-btn').textContent='✓ Réclamé';
+  document.getElementById('daily-sub').textContent='Reviens demain pour le jour '+(streak+1)+'!';
+  document.getElementById('h-streak').textContent=streak;
+}
+
+// ══════════════════════════════════════════════════════
+// ADS
+// ══════════════════════════════════════════════════════
+function watchAd(reward,cb){
+  adCb=cb||(()=>{addCoins(reward);showToast('+'+reward+' 🪙 !','gold');});
+  const modal=document.getElementById('ad-modal');
+  const cnt=document.getElementById('ad-count');
+  const btn=document.getElementById('ad-claim');
+  modal.classList.add('show');btn.style.display='none';cnt.textContent='5';
+  stats.ads++;
+  let c=5;const iv=setInterval(()=>{c--;cnt.textContent=c;if(c<=0){clearInterval(iv);btn.style.display='block';cnt.textContent='✓';}},1000);
+}
+function closeAd(){
+  document.getElementById('ad-modal').classList.remove('show');
+  if(adCb){adCb();adCb=null;}
+}
+
+// ══════════════════════════════════════════════════════
+// PREMIUM
+// ══════════════════════════════════════════════════════
+function buyPlan(plan){
+  const prices={noad:'1,99€',basic:'0,99€/mois',premium:'2,99€/mois'};
+  const names={noad:'Sans Publicités',basic:'Basic ⭐',premium:'Premium 👑'};
+  // Simulate purchase confirmation
+  premiumStatus=plan;
+  if(plan==='premium'){freeHintsLeft=3;}
+  // Update UI
+  document.querySelectorAll('.plan-card').forEach(c=>c.classList.remove('active-plan'));
+  document.getElementById('plan-'+plan).classList.add('active-plan');
+  // Remove ads if not free
+  const banner=document.getElementById('ad-banner-game');
+  if(banner&&premiumStatus!=='free')banner.classList.add('hidden');
+  // Update profile badge
+  const badges={noad:'🚫',basic:'⭐',premium:'👑'};
+  document.getElementById('p-badge').innerHTML=`<span class="premium-badge">${badges[plan]||''}</span>`;
+  document.getElementById('sub-status').textContent=names[plan]+' · Actif';
+  showToast('👑 '+names[plan]+' activé ! Merci !','gold');
+  syncAll();
+}
+
+// ══════════════════════════════════════════════════════
+// HOME
+// ══════════════════════════════════════════════════════
+function renderHome(){
+  document.getElementById('hs-lv').textContent=stats.levels;
+  document.getElementById('hs-wd').textContent=stats.words;
+  document.getElementById('hs-st').textContent=bestStreak;
+  document.getElementById('h-streak').textContent=streak;
+  const lg=document.getElementById('lvl-grid');lg.innerHTML='';
+  const data = currentLang === "en" ? THEMES_DATA_EN : THEMES_DATA_FR;
+  const total=Math.max(data.length, curLevel+8);
+  for(let i=0;i<total;i++){
+    const div=document.createElement('div');
+    const isCompleted=completedLevels.has(i);
+    const isCurrent=i===curLevel;
+    const isLocked=i>curLevel;
+    div.className='lvl-item '+(isLocked?'locked':isCurrent?'current':isCompleted?'completed':'unlocked');
+    const isMilestone=MILESTONES.includes(i+1);
+    div.innerHTML=`
+      ${isMilestone&&!isLocked?'<div class="milestone-badge">🎁</div>':''}
+      <div>${isLocked?'🔒':getLevelData(i).t.split(' ')[0]}</div>
+      <div>${i+1}</div>
+      ${isCompleted?'<div class="lvl-stars">⭐⭐⭐</div>':''}
+    `;
+    if(!isLocked)div.onclick=()=>{curLevel=i;startLevel();switchPage('game');};
+    lg.appendChild(div);
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// SHOP
+// ══════════════════════════════════════════════════════
+function renderShop(){
+  renderShopSect('shop-themes',get_SHOP_THEMES(),'themes',applyTheme);
+  renderShopSect('shop-fonts',get_SHOP_FONTS(),'fonts',applyFont);
+  renderShopSect('shop-effects',get_SHOP_EFFECTS(),'effects',applyEffect);
+}
+function renderShopSect(id,items,cat,applyFn){
+  const c=document.getElementById(id);c.innerHTML='';
+  items.forEach(item=>{
+    const isOwned=owned[cat].includes(item.id)||(premiumStatus==='premium'&&cat==='themes');
+    const isEq=active[cat.slice(0,-1)]===item.id;
+    const div=document.createElement('div');
+    div.className='shop-card'+(isOwned?' owned':'')+(isEq?' equipped':'');
+    div.innerHTML=`
+      ${isOwned?'<div class="owned-badge">✓</div>':''}
+      <div class="sc-icon">${item.icon}</div>
+      <div class="sc-name">${item.name}</div>
+      <div class="sc-desc">${item.desc}</div>
+      <div class="sc-price ${isEq?'price-eq':isOwned?'price-owned':'price-buy'}">
+        ${isEq?(currentLang==='en'?'✓ Active':'✓ Actif'):isOwned?(currentLang==='en'?'Activate':'Activer'):'🪙 '+item.price}
+      </div>
+    `;
+    div.onclick=()=>{
+      if(!isOwned){
+        if(coins<item.price){showToast(T('notEnoughCoins'),'red');return;}
+        addCoins(-item.price);owned[cat].push(item.id);showToast('✅ '+item.name+(currentLang==='en'?' unlocked!'>' débloqué !'),'gold');
+      }
+      applyFn(item.id);renderShop();
+    };
+    c.appendChild(div);
+  });
+}
+function applyTheme(id){
+  active.theme=id;
+  const bg=SHOP_THEMES.find(t=>t.id===id)?.bg||'linear-gradient(160deg,#1a0533 0%,#2d0a5e 40%,#1a1a6e 100%)';
+  document.body.style.background=bg;showToast(T('themeApplied'),'gold');
+}
+function applyFont(id){
+  active.font=id;
+  const f=id==='bold'?'Fredoka One,sans-serif':id==='serif'?'Georgia,serif':id==='mono'?'Courier New,monospace':'Nunito,sans-serif';
+  document.querySelectorAll('.cell').forEach(c=>c.style.fontFamily=f);
+  showToast(T('fontApplied'));
+}
+function applyEffect(id){active.effect=id;showToast(T('effectApplied'));}
+
+// ══════════════════════════════════════════════════════
+// TROPHIES
+// ══════════════════════════════════════════════════════
+function renderTrophies(){
+  const tg=document.getElementById('trophy-grid');tg.innerHTML='';
+  getTROPHIES().forEach(t=>{
+    let cur=0;
+    if(t.type==='levels')cur=stats.levels;
+    else if(t.type==='words')cur=stats.words;
+    else if(t.type==='streak')cur=bestStreak;
+    else if(t.type==='coins')cur=stats.coinsEarned;
+    const unlocked=cur>=t.goal;
+    const pct=Math.min(100,Math.round((cur/t.goal)*100));
+    const div=document.createElement('div');
+    div.className='trophy-card'+(unlocked?' unlocked':'');
+    div.innerHTML=`<div class="t-icon">${t.icon}</div><div class="t-name">${t.name}</div><div class="t-desc">${t.desc}</div><div class="t-bar"><div class="t-fill" style="width:${pct}%"></div></div><div class="t-pct">${unlocked?'✓ Débloqué':pct+'%'}</div>`;
+    tg.appendChild(div);
+  });
+  // Load real Firebase leaderboard
+  loadFirebaseLeaderboard();
+}
+
+async function loadFirebaseLeaderboard() {
+  const lb = document.getElementById('leaderboard');
+  lb.innerHTML = `<div style="text-align:center;padding:20px;color:var(--muted);font-size:13px">
+    <div style="font-size:28px;margin-bottom:8px">⏳</div>Chargement du classement...</div>`;
+
+  try {
+    if (!window._fb) throw new Error('Firebase non chargé');
+    const { db, collection, query, orderBy, limit, getDocs } = window._fb;
+
+    // Push current player score first
+    if (window._fbUser) await fbSaveScore();
+
+    const q = query(collection(db, 'leaderboard'), orderBy('score', 'desc'), limit(10));
+    const snap = await getDocs(q);
+
+    lb.innerHTML = '';
+    if (snap.empty) {
+      lb.innerHTML = `<div style="text-align:center;padding:20px;color:var(--muted);font-size:13px">
+        <div style="font-size:28px;margin-bottom:8px">🏆</div>
+        Sois le premier sur le classement !<br>
+        <span style="color:var(--cyan)">Connecte-toi sur ton Profil</span></div>`;
+      return;
+    }
+
+    const medals = ['🥇','🥈','🥉'];
+    let myRank = -1;
+    snap.docs.forEach((docSnap, i) => {
+      const p = docSnap.data();
+      const isMe = window._fbUser && docSnap.id === window._fbUser.uid;
+      if (isMe) myRank = i + 1;
+      const div = document.createElement('div');
+      div.className = 'lb-item' + (isMe ? ' me' : '');
+      div.innerHTML = `
+        <div class="lb-rank">${medals[i] || i+1}</div>
+        <div class="lb-av">${p.avatar || '🎮'}</div>
+        <div class="lb-info">
+          <div class="lb-name">${isMe ? '⭐ ' : ''}${p.playerName || 'Joueur'}</div>
+          <div class="lb-score-lbl">Niveau ${p.level || 0} · ${p.lang ? p.lang.toUpperCase() : 'FR'}</div>
+        </div>
+        <div class="lb-coins-val">${p.score || 0} 🪙</div>
+      `;
+      lb.appendChild(div);
+    });
+
+    // Show player rank if not in top 10
+    if (window._fbUser && myRank === -1) {
+      const rankDiv = document.createElement('div');
+      rankDiv.style.cssText = 'text-align:center;padding:10px;font-size:12px;color:var(--muted)';
+      rankDiv.textContent = '... Tu n\'es pas encore dans le top 10';
+      lb.appendChild(rankDiv);
+    }
+
+  } catch(e) {
+    // Fallback to local leaderboard
+    lb.innerHTML = '';
+    LEADERBOARD.find(l=>l.me).score = stats.coinsEarned;
+    [...LEADERBOARD].sort((a,b)=>b.score-a.score).forEach((p,i)=>{
+      const medals=['🥇','🥈','🥉'];
+      const div=document.createElement('div');
+      div.className='lb-item'+(p.me?' me':'');
+      div.innerHTML=`<div class="lb-rank">${medals[i]||i+1}</div><div class="lb-av">${p.av}</div><div class="lb-info"><div class="lb-name">${p.me?'⭐ '+p.name:p.name}</div><div class="lb-score-lbl">Classé #${i+1}</div></div><div class="lb-coins-val">${p.score} 🪙</div>`;
+      lb.appendChild(div);
+    });
+    const note = document.createElement('div');
+    note.style.cssText = 'text-align:center;padding:8px;font-size:11px;color:var(--muted)';
+    note.textContent = '📴 Mode hors ligne — connecte-toi pour le classement mondial';
+    lb.appendChild(note);
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// PROFILE
+// ══════════════════════════════════════════════════════
+function renderProfile(){
+  const lvl=Math.floor(stats.levels/2)+1;
+  const xp=(stats.levels%2)*50;
+  const titles = currentLang==='en' ? ['Beginner','Apprentice','Confirmed','Expert','Master','Legend'] : ['Debutant','Apprenti','Confirme','Expert','Maitre','Legende'];
+  const levelWord = currentLang==='en' ? 'Level' : 'Niveau';
+  document.getElementById('p-lv-lbl').textContent=levelWord+' '+lvl+' - '+titles[Math.min(lvl-1,5)];
+  document.getElementById('p-xp-txt').textContent=`${xp} / 100`;
+  document.getElementById('p-xp-fill').style.width=xp+'%';
+  document.getElementById('ps-lv').textContent=stats.levels;
+  document.getElementById('ps-wd').textContent=stats.words;
+  document.getElementById('ps-co').textContent=stats.coinsEarned;
+  document.getElementById('ps-st').textContent=bestStreak;
+  document.getElementById('ps-hi').textContent=stats.hints;
+  document.getElementById('ps-ad').textContent=stats.ads;
+}
+
+// ══════════════════════════════════════════════════════
+// SETTINGS
+// ══════════════════════════════════════════════════════
+function togSet(k){settings[k]=!settings[k];const el=document.getElementById('tog-'+k);if(el)el.classList.toggle('on',settings[k]);showToast(settings[k]?'✅ Activé':'❌ Désactivé');}
+function setDiff(v,btn){document.querySelectorAll('.d-opt').forEach(d=>d.classList.remove('active'));btn.classList.add('active');showToast('Difficulté : '+v);}
+
+// ══════════════════════════════════════════════════════
+// EFFECTS
+// ══════════════════════════════════════════════════════
+function launchConfetti(){
+  const cols=['#FFD700','#FF6B9D','#00E5FF','#00E676','#CE93D8','#FF8C00'];
+  for(let i=0;i<60;i++){
+    const c=document.createElement('div');
+    c.style.cssText=`position:fixed;top:-10px;left:${Math.random()*100}vw;width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;background:${cols[Math.floor(Math.random()*cols.length)]};border-radius:${Math.random()>0.5?'50%':'2px'};z-index:999;pointer-events:none;animation:confettiFall ${1.5+Math.random()*2}s linear forwards;animation-delay:${Math.random()*0.5}s;`;
+    document.body.appendChild(c);setTimeout(()=>c.remove(),4000);
+  }
+}
+function launchStars(){
+  for(let i=0;i<25;i++){
+    const s=document.createElement('div');s.textContent='⭐';
+    s.style.cssText=`position:fixed;top:${20+Math.random()*60}vh;left:${Math.random()*100}vw;font-size:${16+Math.random()*24}px;z-index:999;pointer-events:none;animation:starPop ${1+Math.random()*1.5}s ease forwards;animation-delay:${Math.random()*0.4}s;`;
+    document.body.appendChild(s);setTimeout(()=>s.remove(),3000);
+  }
+}
+function spawnCoinFloat(){
+  const c=document.createElement('div');c.textContent='+10 🪙';
+  c.style.cssText=`position:fixed;bottom:110px;right:20px;font-size:15px;font-weight:900;color:#FFD700;z-index:999;pointer-events:none;animation:coinFloat 1.2s ease forwards;`;
+  document.body.appendChild(c);setTimeout(()=>c.remove(),1500);
+}
+
+// ══════════════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════════════
+function addCoins(amount){
+  coins=Math.max(0,coins+amount);
+  if(amount>0)stats.coinsEarned+=amount;
+  syncAll();
+  saveGame();
+  if(window._fbUser) fbSaveScore();
+}
+function syncAll(){
+  ['h-coins','g-coins','s-coins'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=coins;});
+}
+let tTimer;
+function showToast(msg,type=''){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className='toast show'+(type?' '+type:'');
+  clearTimeout(tTimer);tTimer=setTimeout(()=>t.classList.remove('show'),2300);
+}
+
+// ══════════════════════════════════════════════════════
+// SAVE / LOAD PROGRESSION (localStorage)
+// ══════════════════════════════════════════════════════
+function saveGame(){
+  try {
+    const data={
+      coins,curLevel,streak,bestStreak,dailyClaimed,
+      stats,owned,active,completedLevels:[...completedLevels],
+      premiumStatus,gamesPlayed,lang:currentLang
+    };
+    localStorage.setItem('wordhunt_save',JSON.stringify(data));
+  } catch(e){}
+}
+
+function loadGame(){
+  try {
+    const raw=localStorage.getItem('wordhunt_save');
+    if(!raw)return false;
+    const d=JSON.parse(raw);
+    coins=d.coins||150;
+    curLevel=d.curLevel||0;
+    streak=d.streak||0;
+    bestStreak=d.bestStreak||0;
+    dailyClaimed=d.dailyClaimed||false;
+    stats=d.stats||{levels:0,words:0,coinsEarned:150,hints:0,ads:0};
+    owned=d.owned||{themes:['default'],fonts:['normal'],effects:['none']};
+    active=d.active||{theme:'default',font:'normal',effect:'none'};
+    completedLevels=new Set(d.completedLevels||[]);
+    premiumStatus=d.premiumStatus||'free';
+    gamesPlayed=d.gamesPlayed||0;
+    currentLang=d.lang||'fr';
+    // Restore lang buttons
+    ['fr','en','de','it','es'].forEach(l=>{
+      const b=document.getElementById('lbtn-'+l);
+      if(b)b.classList.toggle('active',l===currentLang);
+    });
+    // Restore daily claimed state visually
+    if(dailyClaimed){
+      const btn=document.getElementById('daily-btn');
+      if(btn){btn.disabled=true;btn.textContent='✓ '+T('claimed');}
+    }
+    // Restore premium badge
+    const badges={noad:'🚫',basic:'⭐',premium:'👑'};
+    const pb=document.getElementById('p-badge');
+    if(pb&&premiumStatus!=='free')pb.innerHTML=`<span class="premium-badge">${badges[premiumStatus]}</span>`;
+    // Restore theme
+    if(active.theme&&active.theme!=='default')applyTheme(active.theme);
+    return true;
+  } catch(e){return false;}
+}
+
+// Auto-save every 30s and on key actions
+setInterval(saveGame,30000);
+
+// ══════════════════════════════════════════════════════
+// LANGUAGE / INTERNATIONALISATION
+// ══════════════════════════════════════════════════════
+let currentLang='fr';
+
+const STRINGS={
+  fr:{
+    play:'▶ Jouer',levels:'Niveaux',words:'Mots trouvés',bestStreak:'Meilleure série',
+    dailyBonus:'🎁 Bonus quotidien',dailySub:'Connecte-toi chaque jour !',
+    claim:'🎁 Réclamer',claimed:'✓ Réclamé',wordsFound:'Mots trouvés',
+    nextLevel:'Niveau suivant ▶',doubleCoins:'📺 Doubler les pièces',
+    well:'Bravo !',notEnoughCoins:'Pas assez de pièces !',
+    themeApplied:'🎨 Thème appliqué !',fontApplied:'✍️ Police appliquée !',
+    effectApplied:'✨ Effet activé !',levelCompleted:'Niveau terminé !',
+    hintRevealed:'💡 Indice révélé !',wordRevealed:'🔍 Mot révélé !',
+    levelSkipped:'⏭️ Niveau passé !',bonusDay:'🎁 Bonus',day:'Jour',
+    alreadyClaimed:'Déjà réclamé aujourd\'hui !',tutClose:'C\'est parti ! 🚀',
+    buy:'Acheter',popular:'POPULAIRE',langChanged:'🇫🇷 Français activé !',
+    langLabel:'Langue',goPremuim:'👑 Passer Premium',
+    coinsTitle:'🪙 Acheter des pièces',coinsSecure:'Paiement sécurisé via Google Play',
+    home:'Accueil',play2:'Jouer',shop:'Boutique',premium:'Premium',
+    trophies:'Trophées',profile:'Profil',settings:'Paramètres',
+    level:'Niveau',score:'Score',coins:'Pièces',streak:'Série',
+    hints:'Indices',ads:'Pubs vues',levelsCompleted:'Niveaux terminés',
+    wordsFoundStat:'Mots trouvés',coinsEarned:'Pièces gagnées',bestStreakStat:'Meilleure série',
+    hintsUsed:'Indices utilisés',adsWatched:'Pubs regardées',
+    soundOn:'Sons du jeu',soundSub:'Effets sonores',
+    musicOn:'Musique',musicSub:'Ambiance musicale',
+    difficulty:'Difficulté',difficultySub:'Taille de la grille et mots',
+    vibration:'Vibrations',vibrationSub:'Retour haptique',
+    manageSubscription:'Gérer mon abonnement',
+    personalizedAds:'Pubs personnalisées',personalizedAdsSub:'Désactiver pour des pubs génériques',
+    resetProgress:'Réinitialiser la progression',resetConfirm:'Effacer toutes les données ?',
+    rateApp:'Noter l\'application',rateSub:'Tu aimes WordHunt ? Dis-le !',
+    tutorialBtn:'Tutoriel',tutorialSub:'Revoir les règles du jeu',
+    legalBtn:'Mentions légales',
+    free:'Gratuit · Passer Premium',
+    audioSection:'🔊 Audio',gameSection:'🎮 Jeu',premiumSection:'👑 Premium',
+    privacySection:'🔒 Confidentialité',dangerSection:'⚠️ Zone de danger',
+    helpSection:'❓ Aide',
+    easy:'Facile',medium:'Moyen',hard:'Difficile',
+    musicDouce:'Douce',musicChallenge:'Challenge',musicVictoire:'Victoire',
+    cloudSave:'Sauvegarde Cloud',cloudSaveDesc:'Connecte-toi pour sauvegarder ta progression en ligne et apparaître dans le classement mondial !',
+    googleSignIn:'Se connecter avec Google',connected:'✓ Connecté · Sauvegarde active',
+    signOut:'Déconnexion',leaderboard:'🌍 Classement',
+    loadingLeaderboard:'Chargement du classement...',
+    noLeaderboard:'Sois le premier sur le classement !',
+    connectToLeaderboard:'Connecte-toi sur ton Profil',
+    offlineMode:'📴 Mode hors ligne — connecte-toi pour le classement mondial',
+    notInTop10:'... Tu n\'es pas encore dans le top 10',
+  },
+  en:{
+    play:'▶ Play',levels:'Levels',words:'Words found',bestStreak:'Best streak',
+    dailyBonus:'🎁 Daily Bonus',dailySub:'Come back every day!',
+    claim:'🎁 Claim',claimed:'✓ Claimed',wordsFound:'Words found',
+    nextLevel:'Next level ▶',doubleCoins:'📺 Double coins',
+    well:'Well done!',notEnoughCoins:'Not enough coins!',
+    themeApplied:'🎨 Theme applied!',fontApplied:'✍️ Font applied!',
+    effectApplied:'✨ Effect activated!',levelCompleted:'Level completed!',
+    hintRevealed:'💡 Hint revealed!',wordRevealed:'🔍 Word revealed!',
+    levelSkipped:'⏭️ Level skipped!',bonusDay:'🎁 Bonus',day:'Day',
+    alreadyClaimed:'Already claimed today!',tutClose:'Let\'s go! 🚀',
+    buy:'Buy',popular:'POPULAR',langChanged:'🇬🇧 English activated!',
+    langLabel:'Language',goPremuim:'👑 Go Premium',
+    coinsTitle:'🪙 Buy coins',coinsSecure:'Secure payment via Google Play',
+    home:'Home',play2:'Play',shop:'Shop',premium:'Premium',
+    trophies:'Trophies',profile:'Profile',settings:'Settings',
+    level:'Level',score:'Score',coins:'Coins',streak:'Streak',
+    hints:'Hints',ads:'Ads watched',levelsCompleted:'Levels completed',
+    wordsFoundStat:'Words found',coinsEarned:'Coins earned',bestStreakStat:'Best streak',
+    hintsUsed:'Hints used',adsWatched:'Ads watched',
+    soundOn:'Game sounds',soundSub:'Sound effects',
+    musicOn:'Music',musicSub:'Background music',
+    difficulty:'Difficulty',difficultySub:'Grid size and words',
+    vibration:'Vibrations',vibrationSub:'Haptic feedback',
+    manageSubscription:'Manage subscription',
+    personalizedAds:'Personalized ads',personalizedAdsSub:'Disable for generic ads',
+    resetProgress:'Reset progress',resetConfirm:'Clear all data?',
+    rateApp:'Rate the app',rateSub:'Enjoying WordHunt? Let us know!',
+    tutorialBtn:'Tutorial',tutorialSub:'Review the game rules',
+    legalBtn:'Legal notice',
+    free:'Free · Go Premium',
+    audioSection:'🔊 Audio',gameSection:'🎮 Game',premiumSection:'👑 Premium',
+    privacySection:'🔒 Privacy',dangerSection:'⚠️ Danger zone',
+    helpSection:'❓ Help',
+    easy:'Easy',medium:'Medium',hard:'Hard',
+    musicDouce:'Calm',musicChallenge:'Challenge',musicVictoire:'Victory',
+    cloudSave:'Cloud Save',cloudSaveDesc:'Sign in to save your progress online and appear in the global leaderboard!',
+    googleSignIn:'Sign in with Google',connected:'✓ Connected · Save active',
+    signOut:'Sign out',leaderboard:'🌍 Leaderboard',
+    loadingLeaderboard:'Loading leaderboard...',
+    noLeaderboard:'Be the first on the leaderboard!',
+    connectToLeaderboard:'Connect on your Profile',
+    offlineMode:'📴 Offline mode — connect for global leaderboard',
+    notInTop10:'... You are not in the top 10 yet',
+  },
+};
+
+function T(key){return (STRINGS[currentLang]||STRINGS['fr'])[key]||key;}
+
+function setLang(lang,btn){
+  currentLang=lang;
+  // Update active button
+  ['fr','en'].forEach(l=>{
+    const b=document.getElementById('lbtn-'+l);
+    if(b)b.classList.toggle('active',l===lang);
+  });
+  // Update section label
+  const lbl=document.getElementById('lang-section-title');
+  if(lbl)lbl.textContent=T('langLabel');
+  applyLang();
+  saveGame();
+  showToast(T('langChanged'),'blue');
+}
+
+function applyLang(){
+  const el=(id,txt)=>{const e=document.getElementById(id);if(e)e.textContent=txt;};
+  const qs=(sel,txt)=>{const e=document.querySelector(sel);if(e)e.textContent=txt;};
+  // Nav items
+  const navLabels = document.querySelectorAll('.nav-item .nl');
+  const navKeys = ['home','play2','shop','premium','trophies','profile'];
+  navLabels.forEach((n,i)=>{ if(navKeys[i]) n.textContent=T(navKeys[i]); });
+  // Play button
+  qs('.btn-play', T('play'));
+  // Daily
+  const dsub=document.getElementById('daily-sub');if(dsub&&!dailyClaimed)dsub.textContent=T('dailySub');
+  const dbtn=document.getElementById('daily-btn');if(dbtn&&!dailyClaimed)dbtn.textContent=T('claim');
+  // Lang label
+  el('lang-section-title',T('langLabel'));
+  // Win overlay
+  qs('.btn-win-next', T('nextLevel'));
+  qs('.btn-win-double', T('doubleCoins'));
+  // Profile stats labels
+  el('ps-lbl-lv', isEN ? 'Levels completed' : 'Niveaux terminés');
+  el('ps-lbl-wd', isEN ? 'Words found' : 'Mots trouvés');
+  el('ps-lbl-co', isEN ? 'Coins earned' : 'Pièces gagnées');
+  el('ps-lbl-st', isEN ? 'Best streak' : 'Meilleure série');
+  el('ps-lbl-hi', isEN ? 'Hints used' : 'Indices utilisés');
+  el('ps-lbl-ad', isEN ? 'Ads watched' : 'Pubs regardées');
+  // Cloud save card
+  el('fb-cloud-title', T('cloudSave'));
+  el('fb-cloud-desc', T('cloudSaveDesc'));
+  qs('#fb-login-card button', T('googleSignIn'));
+  el('fb-connected-status', T('connected'));
+  el('fb-signout-btn', T('signOut'));
+  // Leaderboard section title
+  const lbTitle = document.querySelector('.section-label.lb-title');
+  if(lbTitle) lbTitle.textContent = T('leaderboard');
+  // Settings labels — update all visible text
+  el('settings-sound-name', T('soundOn'));
+  el('settings-sound-sub', T('soundSub'));
+  el('settings-music-name', T('musicOn'));
+  el('settings-music-sub', T('musicSub'));
+  el('settings-diff-name', T('difficulty'));
+  el('settings-vib-name', T('vibration'));
+  // Shop section labels
+  const isEN = currentLang === 'en';
+  el('sl-themes', isEN ? '🎨 Visual Themes' : '🎨 Thèmes visuels');
+  el('sl-fonts', isEN ? '✍️ Fonts' : '✍️ Polices');
+  el('sl-effects', isEN ? '✨ Victory Effects' : '✨ Effets de victoire');
+  // Premium page
+  el('prem-sub', isEN ? 'Unlock the ultimate experience' : 'Débloque l'expérience ultime');
+  el('sl-benefits', isEN ? '✨ Premium Benefits' : '✨ Avantages Premium');
+  el('feat-noad', isEN ? 'Zero ads' : 'Zéro publicité');
+  el('feat-noad-d', isEN ? 'No more banners or interstitials' : 'Plus aucune bannière ni interstitielle');
+  el('feat-coins', isEN ? '+50 coins / day' : '+50 pièces / jour');
+  el('feat-coins-d', isEN ? 'Exclusive daily bonus' : 'Bonus quotidien exclusif');
+  el('feat-themes', isEN ? 'All themes unlocked' : 'Tous les thèmes débloqués');
+  el('feat-themes-d', isEN ? 'Immediate access to all visuals' : 'Accès immédiat à tous les visuels');
+  el('feat-hints', isEN ? '3 free hints / day' : '3 indices gratuits / jour');
+  el('feat-hints-d', isEN ? 'Without spending coins' : 'Sans dépenser de pièces');
+  el('feat-badge', isEN ? 'VIP badge on your profile' : 'Badge VIP sur ton profil');
+  el('feat-badge-d', isEN ? 'Show your Premium status' : 'Montre ton statut Premium');
+  el('sl-plans', isEN ? '💳 Choose a plan' : '💳 Choisir un plan');
+  el('plan-noad-name', isEN ? 'No Ads' : 'Sans Publicités');
+  el('plan-noad-period', isEN ? 'One-time purchase · Lifetime' : 'Achat unique · À vie');
+  el('plan-noad-btn', isEN ? 'Buy €1.99' : 'Acheter 1,99€');
+  el('plan-basic-period', isEN ? 'per month' : 'par mois');
+  el('plan-basic-btn', isEN ? 'Subscribe €0.99/mo' : 'S'abonner 0,99€/mois');
+  el('plan-popular-tag', isEN ? '⭐ POPULAR' : '⭐ POPULAIRE');
+  el('plan-prem-period', isEN ? 'per month · or €14.99/yr (-58%)' : 'par mois · ou 14,99€/an (-58%)');
+  el('plan-prem-btn', isEN ? 'Subscribe €2.99/mo' : 'S'abonner 2,99€/mois');
+  // Plan features
+  document.querySelectorAll('#plan-noad .plan-feat').forEach((f,i)=>{
+    f.textContent = isEN ? ['Removes banners & interstitials','One-time payment','No subscription'][i] : ['Supprime bannières & interstitielles','Paiement une seule fois','Pas d'abonnement'][i];
+  });
+  document.querySelectorAll('#plan-basic .plan-feat').forEach((f,i)=>{
+    f.textContent = isEN ? ['Zero ads','+20 coins / day','Basic badge on profile'][i] : ['Zéro publicité','+20 pièces / jour','Badge Basic sur le profil'][i];
+  });
+  document.querySelectorAll('#plan-premium .plan-feat').forEach((f,i)=>{
+    f.textContent = isEN ? ['Everything in Basic','+50 coins / day','All themes unlocked','3 free hints / day','VIP badge 👑 on profile'][i] : ['Tout du plan Basic','+50 pièces / jour','Tous les thèmes débloqués','3 indices gratuits / jour','Badge VIP 👑 sur le profil'][i];
+  });
+  // Trophies page
+  el('trophies-title', isEN ? '🏆 Trophies' : '🏆 Trophées');
+  el('trophies-sub', isEN ? 'Unlock all achievements!' : 'Débloque tous les succès !');
+  el('sl-trophies', isEN ? '🥇 Achievements' : '🥇 Succès');
+  el('sl-leaderboard', isEN ? '🌍 Leaderboard' : '🌍 Classement');
+  // Profile
+  el('profile-prem-btn', isEN ? '👑 Go Premium' : '👑 Passer Premium');
+  el('fb-cloud-title', isEN ? 'Cloud Save' : 'Sauvegarde Cloud');
+  el('fb-cloud-desc', isEN ? 'Sign in to save your progress online and appear in the global leaderboard!' : 'Connecte-toi pour sauvegarder ta progression en ligne et apparaître dans le classement mondial !');
+  el('fb-google-btn-txt', isEN ? 'Sign in with Google' : 'Se connecter avec Google');
+  el('fb-connected-status', isEN ? '✓ Connected · Save active' : '✓ Connecté · Sauvegarde active');
+  el('fb-signout-btn', isEN ? 'Sign out' : 'Déconnexion');
+  // Win overlay
+  el('win-title-txt', isEN ? 'Well done!' : 'Bravo !');
+  el('btn-next-lv', isEN ? 'Next level ▶' : 'Niveau suivant ▶');
+  el('btn-double-coins', isEN ? '📺 Double coins' : '📺 Doubler les pièces');
+  // Chest
+  el('chest-title-txt', isEN ? 'Bonus Chest!' : 'Coffre Bonus !');
+  el('btn-chest-claim', isEN ? '🎉 Claim!' : '🎉 Réclamer !');
+  // Ad label
+  el('ad-label-txt', isEN ? 'Advertisement' : 'Publicité');
+  // Home stats labels  
+  el('hs-lbl-levels', isEN ? 'Levels' : 'Niveaux');
+  el('hs-lbl-words', isEN ? 'Words' : 'Mots');
+  el('hs-lbl-streak', isEN ? 'Best streak' : 'Meilleure série');
+  // Daily bonus
+  el('daily-title', isEN ? '🎁 Daily Bonus' : '🎁 Bonus quotidien');
+  const dsub2 = document.getElementById('daily-sub');
+  if(dsub2 && !dailyClaimed) dsub2.textContent = isEN ? 'Come back every day!' : 'Connecte-toi chaque jour !';
+  // Powerups
+  document.querySelectorAll('.pu-name').forEach((p,i)=>{
+    p.textContent = isEN ? ['HINT','REVEAL','SKIP'][i]||p.textContent : ['INDICE','RÉVÉLER','PASSER'][i]||p.textContent;
+  });
+  // Ad watch button
+  const adBtn = document.querySelector('.ad-watch-btn .ad-watch-txt');
+  if(adBtn) adBtn.textContent = isEN ? 'Watch ad · +30 🪙' : 'Regarder une pub · +30 🪙';
+  // Banner ad
+  const adBanner = document.querySelector('.ad-banner span');
+  if(adBanner) adBanner.textContent = isEN ? '📱 AdMob — Advertisement' : '📱 AdMob — Publicité';
+  // Settings page
+  el('settings-audio-title', isEN ? '🔊 Audio' : '🔊 Audio');
+  el('settings-game-title', isEN ? '🎮 Game' : '🎮 Jeu');
+  el('settings-prem-title', isEN ? '👑 Premium' : '👑 Premium');
+  el('settings-priv-title', isEN ? '🔒 Privacy' : '🔒 Confidentialité');
+  el('settings-about-title', isEN ? 'ℹ️ About' : 'ℹ️ À propos');
+  el('settings-lang-title', isEN ? '🌍 Language' : '🌍 Langue / Language');
+  el('settings-sound-name', isEN ? 'Game sounds' : 'Sons du jeu');
+  el('settings-sound-sub', isEN ? 'Sound effects' : 'Effets sonores');
+  el('settings-music-name', isEN ? 'Music' : 'Musique');
+  el('settings-music-sub', isEN ? 'Background music' : 'Ambiance musicale');
+  el('settings-diff-name', isEN ? 'Difficulty' : 'Difficulté');
+  el('settings-diff-sub', isEN ? 'Grid size and words' : 'Taille de la grille et mots');
+  el('diff-easy', isEN ? 'Easy' : 'Facile');
+  el('diff-medium', isEN ? 'Medium' : 'Moyen');
+  el('diff-hard', isEN ? 'Hard' : 'Difficile');
+  el('settings-vib-name', isEN ? 'Vibrations' : 'Vibrations');
+  el('settings-vib-sub', isEN ? 'Haptic feedback' : 'Retour haptique');
+  el('coins-title-txt', isEN ? '🪙 Buy coins' : '🪙 Acheter des pièces');
+  el('coins-secure-txt', isEN ? 'Secure payment via Google Play' : 'Paiement sécurisé via Google Play');
+  el('coins-cancel-btn', isEN ? 'Cancel' : 'Annuler');
+  el('legal-back-btn', isEN ? '← Back to settings' : '← Retour aux paramètres');
+  el('settings-game-title', isEN ? '🎮 Game' : '🎮 Jeu');
+  el('settings-prem-title', isEN ? '👑 Premium' : '👑 Premium');
+  el('settings-priv-title', isEN ? '🔒 Privacy' : '🔒 Confidentialité');
+  el('settings-danger-title', isEN ? '⚠️ Danger zone' : '⚠️ Zone de danger');
+  el('settings-help-title', isEN ? '❓ Help' : '❓ Aide');
+  el('inters-ad-lbl', isEN ? 'Advertisement' : 'Publicite');
+  el('inters-title-txt', isEN ? 'AdMob Partner' : 'Partenaire AdMob');
+  el('inters-ends-txt', isEN ? 'Ad ends in' : 'La pub se termine dans');
+  el('inters-skip-txt', isEN ? 'Close and continue' : 'Fermer et continuer');
+  // Re-render trophies and shop if visible
+  if(document.getElementById('page-trophies').classList.contains('active')) renderTrophies();
+  if(document.getElementById('page-shop').classList.contains('active')) renderShop();
+  // Reload game if playing to update word list language
+  if(typeof startLevel === 'function' && document.getElementById('page-game').classList.contains('active')) {
+    startLevel();
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// TUTORIAL
+// ══════════════════════════════════════════════════════
+const TUTORIAL_STEPS_FR=[
+  {icon:'🔤',title:'Bienvenue dans WordHunt !',text:'Trouve tous les mots cachés dans la grille de lettres pour passer au niveau suivant.'},
+  {icon:'👆',title:'Comment sélectionner',text:'Appuie sur la première lettre d\'un mot et glisse ton doigt jusqu\'à la dernière lettre sans lâcher.'},
+  {icon:'🧭',title:'8 directions',text:'Les mots peuvent être cachés dans toutes les directions : horizontal, vertical et diagonal — même à l\'envers !'},
+  {icon:'🪙',title:'Gagne des pièces',text:'Trouve un mot = +10 🪙. Termine un niveau = +50 🪙 et plus. Utilise tes pièces pour acheter des indices et des thèmes.'},
+  {icon:'💡',title:'Les powerups',text:'Bloqué ? Utilise 💡 Lettre (20🪙), 🔍 Mot entier (50🪙), ou ⏭️ Passer le niveau (80🪙).'},
+  {icon:'🔥',title:'Série quotidienne',text:'Connecte-toi chaque jour pour maintenir ta série et recevoir un bonus de pièces croissant !'},
+  {icon:'👑',title:'Passe Premium',text:'Supprime les pubs, obtiens des pièces bonus chaque jour et débloque tous les thèmes avec WordHunt Pro !'},
+];
+const TUTORIAL_STEPS_EN=[
+  {icon:'🔤',title:'Welcome to WordHunt!',text:'Find all hidden words in the letter grid to advance to the next level.'},
+  {icon:'👆',title:'How to select',text:'Press the first letter of a word and slide your finger to the last letter without lifting.'},
+  {icon:'🧭',title:'8 directions',text:'Words can be hidden in all directions: horizontal, vertical and diagonal — even backwards!'},
+  {icon:'🪙',title:'Earn coins',text:'Find a word = +10 🪙. Complete a level = +50 🪙 and more. Use coins to buy hints and themes.'},
+  {icon:'💡',title:'Powerups',text:'Stuck? Use 💡 Letter (20🪙), 🔍 Whole word (50🪙), or ⏭️ Skip level (80🪙).'},
+  {icon:'🔥',title:'Daily streak',text:'Log in every day to maintain your streak and receive growing coin bonuses!'},
+  {icon:'👑',title:'Go Premium',text:'Remove ads, get daily bonus coins and unlock all themes with WordHunt Pro!'},
+];
+
+let tutStep=0;
+function showTutorial(){
+  tutStep=0;renderTutStep();
+  document.getElementById('tuto-ov').classList.add('show');
+}
+function renderTutStep(){
+  const steps=currentLang==='en'?TUTORIAL_STEPS_EN:TUTORIAL_STEPS_FR;
+  const s=steps[tutStep];
+  const isLast=tutStep===steps.length-1;
+  document.getElementById('tuto-content').innerHTML=`
+    <div style="font-size:56px;margin-bottom:12px">${s.icon}</div>
+    <div style="font-family:'Fredoka One',sans-serif;font-size:22px;color:var(--yellow);margin-bottom:10px">${s.title}</div>
+    <div style="font-size:14px;color:rgba(255,255,255,0.8);line-height:1.6;margin-bottom:20px">${s.text}</div>
+    <div style="display:flex;gap:6px;justify-content:center;margin-bottom:18px">
+      ${steps.map((_,i)=>`<div style="width:8px;height:8px;border-radius:50%;background:${i===tutStep?'var(--yellow)':'rgba(255,255,255,0.2)'}"></div>`).join('')}
+    </div>
+    ${!isLast
+      ?`<button onclick="tutStep++;renderTutStep()" style="width:100%;padding:13px;background:linear-gradient(135deg,#FFD700,#FF8C00);border:none;border-radius:50px;font-family:'Fredoka One',sans-serif;font-size:18px;color:#1a0533;cursor:pointer">${currentLang==='en'?'Next →':'Suivant →'}</button>`
+      :`<button onclick="closeTutorial()" style="width:100%;padding:13px;background:linear-gradient(135deg,#00E676,#00BCD4);border:none;border-radius:50px;font-family:'Fredoka One',sans-serif;font-size:18px;color:#1a0533;cursor:pointer">${T('tutClose')}</button>`
+    }
+    ${tutStep>0?`<button onclick="tutStep--;renderTutStep()" style="width:100%;margin-top:8px;padding:10px;background:transparent;border:1px solid var(--border);border-radius:50px;font-family:'Nunito',sans-serif;font-size:14px;font-weight:800;color:var(--muted);cursor:pointer">${currentLang==='en'?'← Back':'← Retour'}</button>`:''}
+  `;
+}
+function closeTutorial(){
+  document.getElementById('tuto-ov').classList.remove('show');
+  localStorage.setItem('wordhunt_tuto','done');
+  saveGame();
+}
+
+// ══════════════════════════════════════════════════════
+// COIN PACKS
+// ══════════════════════════════════════════════════════
+const COIN_PACKS_DATA=[
+  {id:'coins_100', icon:'🪙',  fr:'Petite bourse',   en:'Small Pouch',    amount:100,  price:'0.99€', popular:false},
+  {id:'coins_300', icon:'💰',  fr:'Sac de pièces',   en:'Coin Bag',       amount:300,  price:'1.99€', popular:false},
+  {id:'coins_700', icon:'💎',  fr:'Trésor',          en:'Treasure',       amount:700,  price:'3.99€', popular:true },
+  {id:'coins_1500',icon:'👑',  fr:'Fortune royale',  en:'Royal Fortune',  amount:1500, price:'7.99€', popular:false},
+  {id:'coins_3500',icon:'🌟',  fr:'Méga fortune',    en:'Mega Fortune',   amount:3500, price:'14.99€',popular:false},
+];
+function getCOIN_PACKS(){ return COIN_PACKS_DATA.map(p=>({...p, name:p[currentLang]||p.fr})); }
+
+function openCoinPacks(){
+  const list=document.getElementById('coin-packs-list');
+  list.innerHTML='';
+  getCOIN_PACKS().forEach(pack=>{
+    const div=document.createElement('div');
+    div.style.cssText=`background:${pack.popular?'rgba(255,215,0,0.1)':'var(--surface)'};border:2px solid ${pack.popular?'var(--yellow)':'var(--border)'};border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:all 0.2s;position:relative;`;
+    div.innerHTML=`
+      ${pack.popular?`<div style="position:absolute;top:-8px;right:12px;background:linear-gradient(135deg,#FFD700,#FF8C00);color:#1a0533;font-size:9px;font-weight:900;padding:2px 10px;border-radius:10px">${T('popular')}</div>`:''}
+      <div style="font-size:28px">${pack.icon}</div>
+      <div style="flex:1">
+        <div style="font-weight:900;font-size:15px">${pack.name}</div>
+        <div style="font-size:13px;color:var(--yellow);font-weight:800">+${pack.amount} 🪙</div>
+      </div>
+      <div style="background:linear-gradient(135deg,#FFD700,#FF8C00);color:#1a0533;font-weight:900;font-size:14px;padding:8px 16px;border-radius:20px;border:none;cursor:pointer">${pack.price}</div>
+    `;
+    div.onclick=()=>buyCoinPack(pack);
+    list.appendChild(div);
+  });
+  document.getElementById('coins-ov').classList.add('show');
+}
+
+function buyCoinPack(pack){
+  // In real app: trigger Google Play Billing API
+  addCoins(pack.amount);
+  document.getElementById('coins-ov').classList.remove('show');
+  showToast(`+${pack.amount} 🪙 reçus ! Merci !`,'gold');
+  launchConfetti();
+  saveGame();
+}
+
+
+// ══════════════════════════════════════════════════════
+// 🔊 WEB AUDIO ENGINE — Sons synthétisés sans fichiers
+// ══════════════════════════════════════════════════════
+let audioCtx = null;
+let musicOscillators = [];
+let musicPlaying = false;
+let currentMusicTrack = 0;
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function playTone(freq, type, duration, vol, delay=0, freqEnd=null) {
+  if (!settings.sound) return;
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+    if (freqEnd) osc.frequency.exponentialRampToValueAtTime(freqEnd, ctx.currentTime + delay + duration);
+    gain.gain.setValueAtTime(vol, ctx.currentTime + delay);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + duration);
+    osc.start(ctx.currentTime + delay);
+    osc.stop(ctx.currentTime + delay + duration);
+  } catch(e) {}
+}
+
+// Sons distincts
+const SFX = {
+  click() {
+    playTone(600, 'sine', 0.08, 0.15);
+    playTone(900, 'sine', 0.06, 0.08, 0.04);
+  },
+  letterHover() {
+    playTone(440 + Math.random()*200, 'sine', 0.05, 0.06);
+  },
+  wordFound() {
+    // Accord majeur joyeux
+    [523, 659, 784].forEach((f, i) => playTone(f, 'sine', 0.25, 0.18, i*0.07));
+    playTone(1047, 'sine', 0.3, 0.12, 0.21);
+  },
+  wrongWord() {
+    playTone(200, 'sawtooth', 0.12, 0.1);
+    playTone(150, 'sawtooth', 0.12, 0.1, 0.1);
+  },
+  coinsEarned() {
+    [800, 1000, 1200, 1600].forEach((f, i) => playTone(f, 'sine', 0.1, 0.12, i*0.055));
+  },
+  levelComplete() {
+    const melody = [523,659,784,1047,784,1047,1319];
+    melody.forEach((f, i) => playTone(f, 'sine', 0.18, 0.2, i*0.12));
+  },
+  chestOpen() {
+    playTone(400, 'sine', 0.08, 0.1);
+    playTone(600, 'sine', 0.1, 0.15, 0.1);
+    playTone(800, 'sine', 0.1, 0.15, 0.22);
+    playTone(1200, 'sine', 0.3, 0.2, 0.35);
+  },
+  hint() {
+    playTone(700, 'sine', 0.05, 0.1);
+    playTone(900, 'sine', 0.05, 0.1, 0.07);
+    playTone(1100, 'sine', 0.15, 0.12, 0.14);
+  },
+  purchase() {
+    [400,500,700,1000].forEach((f, i) => playTone(f, 'triangle', 0.15, 0.18, i*0.08));
+  },
+  dailyBonus() {
+    [330,415,494,622,740].forEach((f, i) => playTone(f, 'sine', 0.2, 0.18, i*0.1));
+  },
+  streakUp() {
+    playTone(440, 'sine', 0.1, 0.15);
+    playTone(660, 'sine', 0.1, 0.15, 0.12);
+    playTone(880, 'sine', 0.25, 0.2, 0.25);
+  },
+};
+
+// ══════════════════════════════════════════════════════
+// 🎵 MUSIQUE DE FOND — 3 ambiances génératives
+// ══════════════════════════════════════════════════════
+const MUSIC_TRACKS = [
+  { name: 'Douce', notes: [261,294,330,349,392,440,494,523], tempo: 600, type: 'sine', vol: 0.04 },
+  { name: 'Challenge', notes: [220,247,262,294,330,370,392,440], tempo: 280, type: 'triangle', vol: 0.05 },
+  { name: 'Victoire', notes: [523,587,659,698,784,880,988,1047], tempo: 200, type: 'sine', vol: 0.06 },
+];
+
+let musicInterval = null;
+let musicStep = 0;
+
+function startMusic(trackIdx = 0) {
+  if (!settings.music) return;
+  stopMusic();
+  currentMusicTrack = trackIdx;
+  const track = MUSIC_TRACKS[trackIdx];
+  musicStep = 0;
+  musicInterval = setInterval(() => {
+    if (!settings.music) { stopMusic(); return; }
+    const note = track.notes[musicStep % track.notes.length];
+    // Melody
+    playTone(note, track.type, track.tempo/1200, track.vol);
+    // Bass every 4 steps
+    if (musicStep % 4 === 0) playTone(note/2, 'sine', track.tempo/800, track.vol * 0.6);
+    musicStep++;
+  }, track.tempo);
+}
+
+function stopMusic() {
+  if (musicInterval) { clearInterval(musicInterval); musicInterval = null; }
+}
+
+function switchMusic(trackIdx) {
+  stopMusic();
+  if (settings.music) startMusic(trackIdx);
+}
+
+// ══════════════════════════════════════════════════════
+// 🗣️ PHRASES DE FÉLICITATIONS MULTILINGUES
+// ══════════════════════════════════════════════════════
+const CONGRATS = {
+  fr: {
+    word: ['Excellent !','Bravo !','Parfait !','Super !','Magnifique !','Fantastique !','Bien joué !','Époustouflant !'],
+    level: ['Niveau terminé ! Tu es incroyable !','Félicitations Champion !','Impressionnant ! Continue comme ça !','Tu déchires ! Niveau suivant !'],
+    streak: ['🔥 Série en feu !','⚡ Incroyable continuité !','🌟 Tu es régulier comme une horloge !'],
+  },
+  en: {
+    word: ['Excellent!','Amazing!','Perfect!','Superb!','Incredible!','Fantastic!','Well done!','Outstanding!'],
+    level: ['Level complete! You are incredible!','Congratulations Champion!','Impressive! Keep it up!','You rock! Next level!'],
+    streak: ['🔥 On fire!','⚡ Incredible streak!','🌟 Consistent as a clock!'],
+  },
+};
+
+function getRandCongrats(type) {
+  const lang = currentLang === 'en' ? 'en' : 'fr';
+  const arr = CONGRATS[lang][type];
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+// ══════════════════════════════════════════════════════
+// 🎆 FEUX D'ARTIFICE AMÉLIORÉS avec texte dans la langue
+// ══════════════════════════════════════════════════════
+function launchFireworksWithText(msg) {
+  // Afficher le message au centre
+  const txt = document.createElement('div');
+  txt.textContent = msg;
+  txt.style.cssText = `
+    position:fixed;top:38%;left:50%;transform:translate(-50%,-50%) scale(0);
+    font-family:'Fredoka One',cursive;font-size:clamp(22px,5vw,34px);
+    color:#FFD700;text-shadow:0 0 20px rgba(255,215,0,0.8),0 2px 8px rgba(0,0,0,0.8);
+    z-index:1000;pointer-events:none;text-align:center;
+    background:rgba(20,5,50,0.7);padding:14px 28px;border-radius:20px;
+    border:2px solid rgba(255,215,0,0.4);
+    animation:congratsText 2.8s cubic-bezier(0.34,1.56,0.64,1) forwards;
+    max-width:90vw;line-height:1.3;
+  `;
+  document.body.appendChild(txt);
+  setTimeout(() => txt.remove(), 3000);
+
+  // Plusieurs vagues de feux d'artifice
+  const colors = ['#FFD700','#FF6B9D','#00E5FF','#00E676','#CE93D8','#FF8C00','#ffffff'];
+  for (let wave = 0; wave < 4; wave++) {
+    setTimeout(() => {
+      const cx = 15 + Math.random() * 70; // % from left
+      const cy = 10 + Math.random() * 45; // % from top
+      for (let i = 0; i < 22; i++) {
+        const spark = document.createElement('div');
+        const angle = (i / 22) * 360;
+        const dist = 60 + Math.random() * 80;
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        const size = 4 + Math.random() * 6;
+        spark.style.cssText = `
+          position:fixed;
+          left:${cx}%;top:${cy}%;
+          width:${size}px;height:${size}px;
+          background:${color};border-radius:50%;
+          box-shadow:0 0 6px ${color};
+          z-index:999;pointer-events:none;
+          transform:translate(-50%,-50%);
+          animation:sparkFly${wave%2} 1.2s ease-out forwards;
+          --dx:${Math.cos(angle*Math.PI/180)*dist}px;
+          --dy:${Math.sin(angle*Math.PI/180)*dist}px;
+        `;
+        document.body.appendChild(spark);
+        setTimeout(() => spark.remove(), 1400);
+      }
+      // Traînée centrale
+      const burst = document.createElement('div');
+      burst.style.cssText = `
+        position:fixed;left:${cx}%;top:${cy}%;
+        width:16px;height:16px;border-radius:50%;
+        background:white;box-shadow:0 0 25px white;
+        z-index:998;pointer-events:none;transform:translate(-50%,-50%);
+        animation:burstFlash 0.3s ease-out forwards;
+      `;
+      document.body.appendChild(burst);
+      setTimeout(() => burst.remove(), 400);
+    }, wave * 400);
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// 💥 ANIMATION REBOND DES LETTRES TROUVÉES
+// ══════════════════════════════════════════════════════
+function animateFoundWord(cells) {
+  cells.forEach(([r, c], i) => {
+    setTimeout(() => {
+      const cell = document.querySelector(`#grid .cell[data-r="${r}"][data-c="${c}"]`);
+      if (!cell) return;
+      cell.style.animation = 'none';
+      cell.offsetHeight; // reflow
+      cell.style.animation = 'letterBounce 0.5s cubic-bezier(0.34,1.56,0.64,1)';
+      cell.style.background = 'rgba(0,230,118,0.35)';
+      cell.style.color = '#00E676';
+      setTimeout(() => {
+        cell.style.animation = '';
+        cell.style.background = '';
+        cell.style.color = '';
+        refreshCell(cell, r, c);
+      }, 600);
+    }, i * 55);
+  });
+}
+
+// ══════════════════════════════════════════════════════
+// 🔥 ANIMATION SÉRIE DE JOURS — Flamme qui grandit
+// ══════════════════════════════════════════════════════
+function animateStreak(newStreak) {
+  const fireEl = document.querySelector('.daily-fire');
+  if (!fireEl) return;
+
+  // Taille proportionnelle à la série
+  const size = Math.min(60, 30 + newStreak * 3);
+  fireEl.style.fontSize = size + 'px';
+  fireEl.style.filter = `drop-shadow(0 0 ${Math.min(20, newStreak * 2)}px orange)`;
+
+  // Animation de pulsation
+  fireEl.style.animation = 'none';
+  fireEl.offsetHeight;
+  fireEl.style.animation = 'streakBurst 0.8s cubic-bezier(0.34,1.56,0.64,1)';
+
+  // Particules de flamme
+  for (let i = 0; i < 8; i++) {
+    const flame = document.createElement('div');
+    flame.textContent = ['🔥','⚡','✨','💥'][Math.floor(Math.random()*4)];
+    const rect = fireEl.getBoundingClientRect();
+    flame.style.cssText = `
+      position:fixed;
+      left:${rect.left + rect.width/2 + (Math.random()-0.5)*60}px;
+      top:${rect.top}px;
+      font-size:${14+Math.random()*14}px;
+      z-index:999;pointer-events:none;
+      animation:flameFloat 1s ease-out forwards;
+      animation-delay:${i*0.08}s;
+    `;
+    document.body.appendChild(flame);
+    setTimeout(() => flame.remove(), 1200);
+  }
+
+  // Message de série dans la langue
+  setTimeout(() => {
+    if (newStreak >= 3) showToast(getRandCongrats('streak'), 'gold');
+  }, 500);
+}
+
+// ══════════════════════════════════════════════════════
+// CSS ANIMATIONS SUPPLÉMENTAIRES (injectées dynamiquement)
+// ══════════════════════════════════════════════════════
+(function injectCSS() {
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes letterBounce {
+      0%   { transform: scale(1); }
+      30%  { transform: scale(1.6) rotate(-5deg); }
+      60%  { transform: scale(1.3) rotate(3deg); }
+      100% { transform: scale(1); }
+    }
+    @keyframes streakBurst {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(2) rotate(-10deg); }
+      70%  { transform: scale(1.5) rotate(6deg); }
+      100% { transform: scale(1) rotate(0); }
+    }
+    @keyframes congratsText {
+      0%   { transform: translate(-50%,-50%) scale(0); opacity:0; }
+      15%  { transform: translate(-50%,-50%) scale(1.15); opacity:1; }
+      25%  { transform: translate(-50%,-50%) scale(0.95); opacity:1; }
+      35%  { transform: translate(-50%,-50%) scale(1.05); opacity:1; }
+      75%  { transform: translate(-50%,-50%) scale(1); opacity:1; }
+      100% { transform: translate(-50%,-50%) scale(0.8); opacity:0; }
+    }
+    @keyframes sparkFly0 {
+      0%   { transform: translate(-50%,-50%) translate(0,0); opacity:1; }
+      100% { transform: translate(-50%,-50%) translate(var(--dx),var(--dy)); opacity:0; }
+    }
+    @keyframes sparkFly1 {
+      0%   { transform: translate(-50%,-50%) translate(0,0) scale(1); opacity:1; }
+      50%  { opacity:1; }
+      100% { transform: translate(-50%,-50%) translate(var(--dx),var(--dy)) scale(0); opacity:0; }
+    }
+    @keyframes burstFlash {
+      0%   { transform: translate(-50%,-50%) scale(0); opacity:1; }
+      100% { transform: translate(-50%,-50%) scale(4); opacity:0; }
+    }
+    @keyframes flameFloat {
+      0%   { transform: translateY(0) scale(1); opacity:1; }
+      100% { transform: translateY(-80px) scale(0.3); opacity:0; }
+    }
+    @keyframes coinRain {
+      0%   { transform: translateY(0) rotate(0) scale(1); opacity:1; }
+      100% { transform: translateY(90px) rotate(360deg) scale(0.5); opacity:0; }
+    }
+    @keyframes musicPulse {
+      0%,100% { transform: scale(1); }
+      50%      { transform: scale(1.08); }
+    }
+  `;
+  document.head.appendChild(style);
+})();
+
+// ══════════════════════════════════════════════════════
+// PATCH DES FONCTIONS EXISTANTES avec sons + animations
+// ══════════════════════════════════════════════════════
+
+// Patch endSel — ajouter son + animation rebond + phrase
+const _origEndSel = endSel;
+function endSel() {
+  if (!selecting) return;
+  selecting = false;
+  const word = curCells.map(([r,c]) => grid[r][c]).join('');
+  const wordRev = [...word].reverse().join('');
+  const lvData = getLevelData(curLevel);
+  let matched = null;
+  for (const w of lvData.w) if ((w===word||w===wordRev) && !foundWords.has(w)) { matched=w; break; }
+
+  if (matched) {
+    SFX.wordFound();
+    foundWords.add(matched); stats.words++;
+    const chip = document.getElementById('chip-'+matched);
+    if (chip) chip.classList.add('found');
+    // Animation rebond lettres
+    animateFoundWord([...wordPlacements[matched]||[]]);
+    refreshAll(); updateProg();
+    // Phrase de félicitations
+    const praise = getRandCongrats('word');
+    showToast('✅ ' + matched + ' · ' + praise, 'green');
+    addCoins(10); spawnCoinFloat();
+    if (foundWords.size === lvData.w.length) setTimeout(showWin, 700);
+  } else if (word.length > 1) {
+    SFX.wrongWord();
+  }
+  curCells = [];
+  document.querySelectorAll('#grid .cell.selecting').forEach(c => c.classList.remove('selecting'));
+}
+
+// Patch showWin — son victoire + feux d'artifice + phrase
+const _origShowWin = showWin;
+function showWin() {
+  lastRwd = 50 + curLevel * 5;
+  stats.levels++; completedLevels.add(curLevel); gamesPlayed++;
+  document.getElementById('win-lvl-txt').textContent = `${T('levelCompleted')}`;
+  document.getElementById('win-rwd').textContent = `+${lastRwd} 🪙`;
+  document.getElementById('win-stars').textContent = '⭐⭐⭐';
+  document.getElementById('win-ov').classList.add('show');
+  addCoins(lastRwd);
+  LEADERBOARD.find(l => l.me).score += lastRwd;
+  // Son victoire
+  SFX.levelComplete();
+  // Feux d'artifice + phrase dans la langue
+  setTimeout(() => launchFireworksWithText(getRandCongrats('level')), 400);
+  // Musique victoire
+  switchMusic(2);
+  setTimeout(() => switchMusic(0), 4000);
+}
+
+// Patch claimDaily — son + animation flamme
+const _origClaimDaily = claimDaily;
+function claimDaily() {
+  if (dailyClaimed) { showToast(T('alreadyClaimed'), 'red'); SFX.wrongWord(); return; }
+  streak++; if (streak > bestStreak) bestStreak = streak;
+  dailyClaimed = true;
+  let reward = 20 + streak * 10;
+  if (premiumStatus === 'basic') reward += 20;
+  if (premiumStatus === 'premium') reward += 50;
+  addCoins(reward);
+  SFX.dailyBonus();
+  animateStreak(streak);
+  showToast(`${T('bonusDay')} +${reward} 🪙 — ${T('day')} ${streak}`, 'gold');
+  document.getElementById('daily-btn').disabled = true;
+  document.getElementById('daily-btn').textContent = '✓ ' + T('claimed');
+  document.getElementById('daily-sub').textContent = `${T('day')} ${streak + 1} →`;
+  document.getElementById('h-streak').textContent = streak;
+}
+
+// Patch usePU — son indice
+const _origUsePU = usePU;
+function usePU(type) {
+  SFX.click();
+  const costs = { letter:20, word:50, skip:80 };
+  const cost = costs[type];
+  if (type === 'letter' && freeHintsLeft > 0) {
+    freeHintsLeft--;
+    SFX.hint();
+    showToast('💡 Indice gratuit ! (' + freeHintsLeft + ' restants)', 'purple');
+    doHint('letter', 0); return;
+  }
+  if (coins < cost) { showToast(T('notEnoughCoins'), 'red'); SFX.wrongWord(); return; }
+  stats.hints++;
+  SFX.hint();
+  doHint(type, cost);
+}
+
+// Patch buyPlan — son achat
+const _origBuyPlan = buyPlan;
+function buyPlan(plan) {
+  SFX.purchase();
+  _origBuyPlan(plan);
+  launchFireworksWithText('👑 Premium activé !');
+}
+
+// Patch buyCoinPack — son pièces
+const _origBuyCoinPack = buyCoinPack;
+function buyCoinPack(pack) {
+  SFX.purchase();
+  addCoins(pack.amount);
+  document.getElementById('coins-ov').classList.remove('show');
+  showToast(`+${pack.amount} 🪙 reçus ! Merci !`, 'gold');
+  SFX.coinsEarned();
+  launchConfetti();
+  saveGame();
+}
+
+// Patch closeChest — son coffre
+const _origCloseChest = closeChest;
+function closeChest() {
+  SFX.chestOpen();
+  document.getElementById('chest-ov').classList.remove('show');
+  startLevel(); renderHome();
+}
+
+// Clics sur les boutons de navigation
+document.querySelectorAll('.nav-item').forEach(btn => {
+  btn.addEventListener('click', () => SFX.click());
+});
+
+// ══════════════════════════════════════════════════════
+// CONTRÔLES MUSIQUE — Barre de musique dans paramètres
+// ══════════════════════════════════════════════════════
+function renderMusicControls() {
+  const settingsPage = document.getElementById('page-settings');
+  if (!settingsPage || document.getElementById('music-controls')) return;
+  const div = document.createElement('div');
+  div.id = 'music-controls';
+  div.style.cssText = 'width:100%;margin-top:-4px;';
+  div.innerHTML = `
+    <div class="section-label">🎵 Musique</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px">
+      ${MUSIC_TRACKS.map((t,i) => `
+        <div onclick="switchMusic(${i});SFX.click()" style="
+          background:${i===currentMusicTrack?'rgba(255,215,0,0.15)':'var(--surface)'};
+          border:2px solid ${i===currentMusicTrack?'var(--yellow)':'var(--border)'};
+          border-radius:12px;padding:10px 6px;text-align:center;cursor:pointer;transition:all 0.2s;
+        " id="mtrack-${i}">
+          <div style="font-size:20px">${['🧘','⚡','🏆'][i]}</div>
+          <div style="font-size:11px;font-weight:800;margin-top:4px;color:${i===currentMusicTrack?'var(--yellow)':'var(--muted)'}">${t.name}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  settingsPage.insertBefore(div, settingsPage.firstChild.nextSibling);
+}
+
+// ══════════════════════════════════════════════════════
+// 🔥 FIREBASE — Auth + Cloud Save + Leaderboard
+// ══════════════════════════════════════════════════════
+
+async function fbSignIn() {
+  try {
+    if (!window._fb) { showToast('Firebase en cours de chargement...', 'blue'); return; }
+    const { auth, provider, signInWithPopup } = window._fb;
+    showToast('⏳ Connexion Google...', 'blue');
+    const result = await signInWithPopup(auth, provider);
+    // onAuthStateChanged will handle the rest
+  } catch(e) {
+    if (e.code !== 'auth/popup-closed-by-user') {
+      showToast('Erreur de connexion. Réessaie !', 'red');
+    }
+  }
+}
+
+async function fbSignOut() {
+  try {
+    if (!window._fb) return;
+    const { auth, signOut } = window._fb;
+    await signOut(auth);
+    showToast('👋 Déconnecté', 'blue');
+  } catch(e) {}
+}
+
+function onFBAuthChange(user) {
+  const loginCard = document.getElementById('fb-login-card');
+  const userCard = document.getElementById('fb-user-card');
+  if (!loginCard || !userCard) return;
+
+  if (user) {
+    // Show connected card
+    loginCard.style.display = 'none';
+    userCard.style.display = 'flex';
+    document.getElementById('fb-username').textContent = user.displayName || 'Joueur';
+    const avatarImg = document.getElementById('fb-avatar');
+    const avatarEmoji = document.getElementById('fb-avatar-emoji');
+    if (user.photoURL) {
+      avatarImg.src = user.photoURL;
+      avatarImg.style.display = 'block';
+      avatarEmoji.style.display = 'none';
+    }
+    // Update profile name
+    const pname = document.querySelector('.p-name');
+    if (pname) pname.childNodes[0].textContent = user.displayName || 'Joueur Pro ';
+    showToast('🎉 Connecté ! Bienvenue ' + (user.displayName||'').split(' ')[0] + ' !', 'green');
+    // Save + load cloud data
+    fbSaveScore();
+    fbLoadCloudSave();
+  } else {
+    // Show login card
+    loginCard.style.display = 'block';
+    userCard.style.display = 'none';
+  }
+}
+
+async function fbSaveScore() {
+  if (!window._fbUser || !window._fb) return;
+  try {
+    const { db, doc, setDoc, serverTimestamp } = window._fb;
+    const user = window._fbUser;
+    await setDoc(doc(db, 'leaderboard', user.uid), {
+      playerName: user.displayName || 'Joueur',
+      avatar: '🎮',
+      score: stats.coinsEarned,
+      level: stats.levels,
+      lang: currentLang,
+      words: stats.words,
+      streak: bestStreak,
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+  } catch(e) {}
+}
+
+async function fbSaveCloudGame() {
+  if (!window._fbUser || !window._fb) return;
+  try {
+    const { db, doc, setDoc, serverTimestamp } = window._fb;
+    const user = window._fbUser;
+    const saveData = {
+      coins, curLevel, streak, bestStreak,
+      stats, completedLevels: [...completedLevels],
+      premiumStatus, lang: currentLang,
+      savedAt: serverTimestamp(),
+    };
+    await setDoc(doc(db, 'saves', user.uid), saveData, { merge: true });
+  } catch(e) {}
+}
+
+async function fbLoadCloudSave() {
+  if (!window._fbUser || !window._fb) return;
+  try {
+    const { db, doc, getDoc } = window._fb;
+    const user = window._fbUser;
+    const snap = await getDoc(doc(db, 'saves', user.uid));
+    if (!snap.exists()) { fbSaveCloudGame(); return; }
+    const d = snap.data();
+    // Only load if cloud save is more advanced
+    if ((d.stats?.levels || 0) > stats.levels) {
+      coins = d.coins || coins;
+      curLevel = d.curLevel || curLevel;
+      streak = d.streak || streak;
+      bestStreak = d.bestStreak || bestStreak;
+      stats = d.stats || stats;
+      completedLevels = new Set(d.completedLevels || []);
+      premiumStatus = d.premiumStatus || premiumStatus;
+      currentLang = d.lang || currentLang;
+      syncAll();
+      renderHome();
+      renderProfile();
+      showToast('☁️ Progression cloud restaurée !', 'blue');
+    } else {
+      // Local is more advanced — push to cloud
+      fbSaveCloudGame();
+    }
+  } catch(e) {}
+}
+
+// Auto-sync to Firebase every 60s when logged in
+setInterval(() => {
+  if (window._fbUser) { fbSaveScore(); fbSaveCloudGame(); }
+}, 60000);
+
+// ══════════════════════════════════════════════════════
+// INIT FINAL
+// ══════════════════════════════════════════════════════
+(function init() {
+  const saved = loadGame();
+  applyLang();
+  renderHome();
+  startLevel();
+
+  // Musique de fond au premier clic (obligation navigateur)
+  document.addEventListener('click', function startAudio() {
+    if (settings.music) startMusic(0);
+    document.removeEventListener('click', startAudio);
+  }, { once: true });
+
+  // Tutoriel premier lancement
+  if (!saved || !localStorage.getItem('wordhunt_tuto')) {
+    setTimeout(showTutorial, 900);
+  }
+
+  // Ajouter bouton tutoriel dans paramètres
+  const settingsPage = document.getElementById('page-settings');
+  if (settingsPage) {
+    const tutRow = document.createElement('div');
+    tutRow.innerHTML = `
+      <div style="width:100%;margin-top:-4px">
+        <div class="section-label">❓ Aide</div>
+        <div class="setting-row" onclick="showTutorial();SFX.click()">
+          <div class="s-icon">📖</div>
+          <div class="s-info"><div class="s-name">Tutoriel</div><div class="s-sub">Revoir les règles du jeu</div></div>
+          <div style="font-size:18px;color:var(--muted)">›</div>
+        </div>
+      </div>
+    `;
+    settingsPage.appendChild(tutRow);
+    renderMusicControls();
+  }
+
+  // Restaurer lang buttons
+  ['fr','en'].forEach(l => {
+    const b = document.getElementById('lbtn-'+l);
+    if (b) b.classList.toggle('active', l === currentLang);
+  });
+})();
+
+</script>
+</body>
+</html>
