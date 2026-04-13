@@ -199,7 +199,7 @@ export default function LoginScreen() {
 
           {/* Footer */}
           <Text style={styles.footer}>
-            TaxiCentrale v1.0 — Secteur Oise (60)
+            CentraleTaxi v1.0 — Secteur Oise (60)
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

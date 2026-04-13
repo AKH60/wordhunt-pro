@@ -243,7 +243,7 @@ function genererHTMLFacture(facture: Facture): string {
   </div>
 
   <div class="pied-page">
-    <p>TaxiCentrale — Plateforme de dispatch professionnel</p>
+    <p>CentraleTaxi — Plateforme de dispatch professionnel</p>
     <p>Document généré automatiquement le ${dateGeneration}</p>
   </div>
 </body>

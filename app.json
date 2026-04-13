@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "TaxiCentrale",
-    "slug": "taxi-centrale",
+    "name": "CentraleTaxi",
+    "slug": "centrale-taxi",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "taxicentrale",
+    "scheme": "centraletaxi",
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/images/splash.png",
@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.taxicentrale.app",
+      "bundleIdentifier": "com.centraletaxi.app",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Utilisé pour la dictée vocale des adresses de course.",
         "NSSpeechRecognitionUsageDescription": "Utilisé pour convertir la voix en texte lors de la saisie de course."
@@ -28,7 +28,7 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#0A0A0A"
       },
-      "package": "com.taxicentrale.app",
+      "package": "com.centraletaxi.app",
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_BACKGROUND_LOCATION",
@@ -51,7 +51,7 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "TaxiCentrale utilise votre position pour la gestion de la flotte en temps réel."
+          "locationAlwaysAndWhenInUsePermission": "CentraleTaxi utilise votre position pour la gestion de la flotte en temps réel."
         }
       ],
       [

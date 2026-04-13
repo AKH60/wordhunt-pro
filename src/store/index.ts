@@ -63,7 +63,7 @@ const DEMO_CENTRALE: Centrale = {
 
 const DEMO_UTILISATEUR: Utilisateur = {
   id: 'demo-user',
-  email: 'demo@taxicentrale.fr',
+  email: 'demo@centraletaxi.fr',
   role: 'dispatch',
   nom: 'Dupont',
   prenom: 'Marie',

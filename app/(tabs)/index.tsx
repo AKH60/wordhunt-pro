@@ -103,7 +103,7 @@ export default function AccueilScreen() {
       {/* En-tête */}
       <View style={styles.entete}>
         <View>
-          <Text style={styles.nomCentrale}>{centrale?.nom ?? 'TaxiCentrale'}</Text>
+          <Text style={styles.nomCentrale}>{centrale?.nom ?? 'CentraleTaxi'}</Text>
           <Text style={styles.roleLabel}>
             {estChauffeur
               ? `${utilisateur?.prenom} ${utilisateur?.nom} — Chauffeur`
